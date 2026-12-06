@@ -1,0 +1,21 @@
+Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en haut.
+Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
+
+7 décembre 2026
+- Nouveau nom : GameBoost s'appelle maintenant BrainUp (l'app, le .exe et le site). Tes réglages, ton historique et le lancement avec Windows sont repris.
+- Le cerveau reste affiché à l'ouverture jusqu'à ce que tu cliques dessus (ou Entrée), puis le tableau de bord s'ouvre.
+- Le cerveau s'affiche aussi quand tu rouvres l'app déjà lancée (double-clic sur le .exe ou icône près de l'horloge).
+- Corrigé : en ouvrant une nouvelle version, l'ancienne encore ouverte (près de l'horloge) se montrait à sa place, sans le cerveau. Maintenant, la nouvelle version ferme l'ancienne proprement et prend sa place.
+- Ajout de Recompiler.bat : il montre les fichiers changés depuis le dernier .exe, puis le recompile.
+- Ajout de ce fichier.
+
+6 décembre 2026, soir
+- Écran de démarrage : le cerveau en chiffres du site tourne pendant 3 secondes à l'ouverture de l'app.
+- Mention de la licence du modèle 3D du cerveau en bas de Réglages.
+
+6 décembre 2026, après-midi
+- Tableau de bord : note du PC sur 100, détail en 7 domaines, ton matériel, actions rapides, compteur du disque.
+- Nouvelles pages : Processus, Nettoyage (7 types de fichiers inutiles), Windows (confidentialité et applis préinstallées).
+- Corrigé : GameBoost ne conseille plus de fermer un processus de Windows ou ton jeu quand la RAM manque.
+- Interrupteur « Booster tout le PC », onglet Démarrage, beaucoup d'options dans Réglages.
+- Le site présente toutes ces nouveautés.
