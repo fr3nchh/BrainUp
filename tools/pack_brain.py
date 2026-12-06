@@ -1,3 +1,4 @@
+# Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
 """Convertit le modèle NIH 3D (brain_human-nih3d.glb) en brain-data.js, compact et lisible hors serveur.
 
 Usage : python tools/pack_brain.py chemin/vers/brain_human-nih3d.glb brain-data.js

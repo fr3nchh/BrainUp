@@ -23,6 +23,10 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 - `index.html`, `brain-data.js` : le site et les données du cerveau.
 - `tools\pack_brain.py` : convertit le modèle 3D en `brain-data.js`.
 
+## Licence
+
+Logiciel propriétaire. Copyright © 2026 fr3nchh, tous droits réservés. Toute copie, modification ou réutilisation du code, du site, du design ou des textes est interdite sans autorisation écrite. Voir [LICENSE](LICENSE). L'utilisation de l'app à titre personnel est autorisée.
+
 ## Crédits
 
 Modèle 3D du cerveau : [« Detailed Human Brain Model (3D) »](https://3d.nih.gov/entries/21161), Johnson J, NIH 3D (3DPX-021161), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converti et redessiné en chiffres.

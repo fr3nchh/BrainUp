@@ -1,4 +1,5 @@
-﻿# Dessine l'icône de BrainUp (un éclair ambre sur fond sombre) : app\logo.png et app\BrainUp.ico.
+﻿# Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+# Dessine l'icône de BrainUp (un éclair ambre sur fond sombre) : app\logo.png et app\BrainUp.ico.
 Add-Type -AssemblyName System.Drawing
 
 function New-IconPng([int]$Size) {

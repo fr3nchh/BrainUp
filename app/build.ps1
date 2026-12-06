@@ -1,4 +1,5 @@
-﻿# Compile BrainUp.exe avec le compilateur C# fourni avec Windows (.NET Framework 4.8) : rien à installer.
+﻿# Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+# Compile BrainUp.exe avec le compilateur C# fourni avec Windows (.NET Framework 4.8) : rien à installer.
 # Usage : powershell -ExecutionPolicy Bypass -File app\build.ps1
 param([string]$Out)
 $app = $PSScriptRoot; $root = Split-Path $app; if (-not $Out) { $Out = "$root\BrainUp.exe" }

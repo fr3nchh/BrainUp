@@ -1,4 +1,5 @@
-﻿// BrainUp : la fenêtre (MainWindow.xaml, chargée au démarrage) et ce qu'elle fait.
+﻿// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+// BrainUp : la fenêtre (MainWindow.xaml, chargée au démarrage) et ce qu'elle fait.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

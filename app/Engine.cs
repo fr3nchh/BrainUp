@@ -1,4 +1,5 @@
-﻿// BrainUp : le moteur (détection des jeux, boost, réseau, bilan du PC, historique).
+﻿// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+// BrainUp : le moteur (détection des jeux, boost, réseau, bilan du PC, historique).
 // C# 5 : se compile avec le csc fourni avec Windows (voir build.ps1).
 using System;
 using System.Collections.Generic;
