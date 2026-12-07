@@ -232,6 +232,7 @@
             <TextBlock Text="BrainUp" FontFamily="{StaticResource Serif}" FontSize="22" VerticalAlignment="Center"/>
           </StackPanel>
           <RadioButton x:Name="NavHome" Content="Tableau de bord" Tag="&#xE80F;" Style="{StaticResource Nav}" IsChecked="True"/>
+          <RadioButton x:Name="NavIA" Content="Assistant IA" Tag="&#xE945;" Style="{StaticResource Nav}"/>
           <TextBlock Text="Optimiser" Style="{StaticResource Side}"/>
           <RadioButton x:Name="NavNet" Content="Réseau" Tag="&#xE701;" Style="{StaticResource Nav}"/>
           <RadioButton x:Name="NavProc" Content="Processus" Tag="&#xE9D9;" Style="{StaticResource Nav}"/>
@@ -373,6 +374,22 @@
               </StackPanel>
             </Border>
           </Grid>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Assistant IA -->
+      <ScrollViewer x:Name="PageIA" Style="{StaticResource Page}">
+        <StackPanel MaxWidth="1000">
+          <TextBlock Text="Assistant d'optimisation" Style="{StaticResource H1}"/>
+          <TextBlock Text="Une IA locale, faite uniquement pour l'optimisation. Elle analyse ton PC et te dit quoi régler, dans l'ordre d'importance, avec l'action en un clic. Tout reste sur ton PC : rien n'est envoyé sur Internet, et il n'y a aucune limite." Style="{StaticResource Lead}"/>
+          <Border Style="{StaticResource Card}" Padding="28,24" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock Text="Diagnostic" Style="{StaticResource Label}" FontSize="14"/>
+              <TextBlock x:Name="AdvisorHead" Text="Analyse de ton PC…" FontFamily="{StaticResource Serif}" FontSize="24" TextWrapping="Wrap" Margin="0,8,0,16"/>
+              <Button x:Name="BtnReanalyze" Content="Réanalyser" Style="{StaticResource Ghost}" HorizontalAlignment="Left"/>
+            </StackPanel>
+          </Border>
+          <StackPanel x:Name="AdvisorList"/>
         </StackPanel>
       </ScrollViewer>
 

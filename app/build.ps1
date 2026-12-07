@@ -14,6 +14,6 @@ if (-not (Test-Path "$app\brain.bin.gz") -or (Get-Item "$app\brain.bin.gz").Leng
 $refs = 'WPF\PresentationFramework.dll', 'WPF\PresentationCore.dll', 'WPF\WindowsBase.dll', 'System.Xaml.dll',
         'System.ServiceProcess.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll' | ForEach-Object { "/r:$fw\$_" }
 & "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /out:"$Out" "/win32icon:$app\BrainUp.ico" `
-    "/resource:$app\MainWindow.xaml,MainWindow.xaml" "/resource:$app\logo.png,logo.png" "/resource:$app\brain.bin.gz,brain.bin.gz" @refs "$app\Engine.cs" "$app\Extra.cs" "$app\Brain.cs" "$app\App.cs"
+    "/resource:$app\MainWindow.xaml,MainWindow.xaml" "/resource:$app\logo.png,logo.png" "/resource:$app\brain.bin.gz,brain.bin.gz" @refs "$app\Engine.cs" "$app\Extra.cs" "$app\Advisor.cs" "$app\Brain.cs" "$app\App.cs"
 if ($LASTEXITCODE) { throw 'Compilation échouée' }
 Get-Item $Out | Select-Object Name, Length

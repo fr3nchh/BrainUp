@@ -205,7 +205,7 @@ public class MainUi {
     readonly ProcWatch procs = new ProcWatch(); bool sampling, scoring, cleaningScan;
     readonly List<CleanTarget> cleanTargets = Cleaner.All();
     readonly Dictionary<string, bool> cleanPick = new Dictionary<string, bool>();
-    static readonly string[] Pages = { "Home", "Net", "Proc", "Clean", "Startup", "Windows", "History", "Settings" };
+    static readonly string[] Pages = { "Home", "IA", "Net", "Proc", "Clean", "Startup", "Windows", "History", "Settings" };
 
     static Brush Hex(string c) { var b = (Brush)new BrushConverter().ConvertFromString(c); b.Freeze(); return b; }
     T F<T>(string name) where T : class { return win.FindName(name) as T; }
@@ -270,6 +270,7 @@ public class MainUi {
             string page = p;
             F<RadioButton>("Nav" + page).Checked += (s, e) => {
                 foreach (string q in Pages) F<ScrollViewer>("Page" + q).Visibility = q == page ? Visibility.Visible : Visibility.Collapsed;
+                if (page == "IA") RefreshAdvisor();
                 if (page == "History") RefreshHistory();
                 if (page == "Startup") RefreshStartup();
                 if (page == "Proc") RefreshProcs();
@@ -427,6 +428,7 @@ public class MainUi {
         };
         F<Button>("BtnAnalyze").Click += (s, e) => RunAnalysis(false);
         F<Button>("BtnRescore").Click += (s, e) => { RefreshCheckup(); RefreshScore(); };
+        F<Button>("BtnReanalyze").Click += (s, e) => RefreshAdvisor();
 
         F<Button>("BtnOptimize").Click += async (s, e) => {
             var picks = cleanTargets.Where(t => t.Default && t.Usable && t.Size > 0).ToList();
@@ -554,6 +556,80 @@ public class MainUi {
         var weak = parts.Where(p => p.Value < 100).OrderBy(p => p.Value).FirstOrDefault();
         Tb("ScoreWeak").Text = weak == null ? "Tout est au maximum." : string.Format("Le point le plus faible : {0}, {1} sur 100. Pour gagner des points, {2}.", weak.Name.ToLower(Sys.Fr), weak.Value, weak.Hint);
         F<Radar>("ScoreRadar").Set(parts);
+    }
+
+    // ---------- Assistant (IA locale) ----------
+    bool advising;
+    async void RefreshAdvisor() {
+        if (advising) return;
+        advising = true;
+        Tb("AdvisorHead").Text = "Analyse de ton PC…";
+        F<StackPanel>("AdvisorList").Children.Clear();
+        var pings = recentPings.ToList(); string target = settings.PingTarget;
+        bool boosting = pcBooster.Running, admin = Sys.IsAdmin;
+        int ramPct; long rf, rt; Sys.Ram(out ramPct, out rf, out rt);
+        var f = await Task.Run(() => {
+            foreach (var t in cleanTargets.Where(t => t.Default && t.Usable)) t.Measure();
+            var parts = Score.Run(pings, target);
+            int heavy = procs.Sample().Count(g => !g.Protected && (g.Memory > (1L << 30) || g.Cpu > 20));
+            int startupOn = 0; try { startupOn = StartupApps.List().Count(i => i.Enabled); } catch { }
+            return new PcFacts {
+                Note = (int)Math.Round(parts.Average(p => p.Value)),
+                Boosting = boosting, Admin = admin,
+                Junk = cleanTargets.Where(t => t.Default && t.Usable).Sum(t => t.Size),
+                RamUsed = 100 - ramPct,
+                PrivacyOff = Privacy.All.Count(t => !t.IsOn && (!t.Admin || admin)),
+                StartupOn = startupOn,
+                HeavyProcs = heavy,
+                UptimeDays = Hardware.Uptime.TotalDays,
+            };
+        });
+        advising = false;
+        var recos = Advisor.Plan(f);
+        Tb("AdvisorHead").Text = Advisor.Headline(f.Note, recos);
+        var list = F<StackPanel>("AdvisorList"); list.Children.Clear();
+        foreach (var it in recos) {
+            var reco = it;
+            var head = new DockPanel { LastChildFill = true };
+            if (reco.Button != null) {
+                bool nav = reco.Fix != null && reco.Fix.StartsWith("go:");
+                var btn = new Button { Content = reco.Button, Style = (Style)win.FindResource(nav ? "Small" : "Primary"),
+                                       VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
+                DockPanel.SetDock(btn, Dock.Right); head.Children.Add(btn);
+                btn.Click += (s, e) => ApplyFix(reco.Fix, btn);
+            }
+            head.Children.Add(new StackPanel { Children = {
+                new TextBlock { Text = reco.Title, FontWeight = FontWeights.SemiBold, FontSize = 15, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = reco.Why, Style = (Style)win.FindResource("Note"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) } } });
+            list.Children.Add(new Border { Style = (Style)win.FindResource("Card"), Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(22, 18, 22, 18), Child = head });
+        }
+    }
+
+    async void ApplyFix(string fix, Button b) {
+        if (fix == null) return;
+        if (fix.StartsWith("go:")) { Go(fix.Substring(3)); return; }
+        switch (fix) {
+            case "boost": StartPcBoost(); break;
+            case "privacy": {
+                int n = 0; foreach (var t in Privacy.All) if (!t.IsOn && (!t.Admin || Sys.IsAdmin) && t.Set(true)) n++;
+                if (n > 0) Log("  Confidentialité : " + n + " réglages coupés", 1);
+                RefreshPrivacy(); break;
+            }
+            case "ram": {
+                b.IsEnabled = false; int skip = game != null ? game.Id : -1;
+                long mb = await Task.Run(() => Tools.FreeRam(skip));
+                if (Sys.IsAdmin) await Task.Run(() => Native.PurgeStandby());
+                Log("  RAM libérée : " + mb + " Mo", 1); b.IsEnabled = true; break;
+            }
+            case "clean": {
+                b.IsEnabled = false;
+                var picks = cleanTargets.Where(t => t.Default && t.Usable && t.Size > 0).ToList();
+                long n = await Task.Run(() => picks.Sum(t => t.Clean()));
+                Log("  Nettoyage : " + Sys.Size(n) + " supprimés", 1);
+                b.IsEnabled = true; RefreshClean(); RefreshDisk(); break;
+            }
+        }
+        RefreshScore(); RefreshAdvisor();
     }
 
     // ---------- Processus ----------
@@ -968,6 +1044,7 @@ static class SelfTest {
         var p = PingStats.Of(new[] { 10, 20, -1, 30 });
         check(p.Avg == 20 && p.Max == 30 && p.Loss == 25 && p.Jitter == 10, "PingStats");
         check(PingStats.Of(new[] { -1, -1 }).Loss == 100 && !PingStats.Of(new[] { -1 }).Has, "PingStats perdu");
+        string adv = Advisor.SelfCheck(); check(adv == null, "Advisor : " + adv);
         Console.WriteLine(fails.Count == 0 ? "SelfTest OK" : "ÉCHEC : " + string.Join(", ", fails));
         return fails.Count == 0 ? 0 : 1;
     }

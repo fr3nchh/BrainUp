@@ -2,6 +2,7 @@ Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en hau
 Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
 
 7 décembre 2026
+- Nouvel « Assistant IA » : une IA locale, gratuite et hors-ligne, faite uniquement pour l'optimisation. Elle analyse ton PC (note, mémoire, fichiers inutiles, démarrage, applis lourdes, pistage) et te dit quoi régler, dans l'ordre d'importance, avec l'action en un clic. Rien n'est envoyé sur Internet, aucune limite de requêtes.
 - Recompiler.bat lance maintenant l'obfuscation tout seul après la compilation : plus besoin d'y penser.
 - App protégée : BrainUp.exe est maintenant obfusqué (avec ConfuserEx) : chiffrement des textes/nombres, flux de contrôle brouillé, anti-débogage. Pas de renommage (l'app charge son interface par réflexion). Testé : il démarre et le cerveau s'affiche. obfusquer.ps1 le refait et ne garde la nouvelle version que si elle démarre encore.
 - Site protégé : le JavaScript de index.html est obfusqué (illisible) via obfusquer.ps1. La version lisible reste dans index.src.html (non publiée) : c'est le fichier à modifier, puis relancer obfusquer.ps1.
