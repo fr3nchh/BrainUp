@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+﻿# Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
 # Dessine l'icône de BrainUp (un éclair ambre sur fond sombre) : app\logo.png et app\BrainUp.ico.
 Add-Type -AssemblyName System.Drawing
 

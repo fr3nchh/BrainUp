@@ -25,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 
 ## Licence
 
-Logiciel propriétaire. Copyright © 2026 fr3nchh, tous droits réservés. Toute copie, modification ou réutilisation du code, du site, du design ou des textes est interdite sans autorisation écrite. Voir [LICENSE](LICENSE). L'utilisation de l'app à titre personnel est autorisée.
+Code libre sous licence **MIT**. Copyright © 2026 fr3nchh. Tu peux utiliser, copier, modifier et redistribuer le code, le site et le design, à condition de conserver la mention de copyright et le texte de la licence. Voir [LICENSE](LICENSE). Le modèle 3D du cerveau garde sa propre licence (voir Crédits).
 
 ## Crédits
 

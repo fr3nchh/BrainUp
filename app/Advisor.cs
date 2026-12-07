@@ -1,4 +1,4 @@
-// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
 // BrainUp : l'assistant d'optimisation. Une IA locale, hors-ligne : elle lit l'état du PC
 // (déjà mesuré par le reste de l'app) et en déduit, dans l'ordre, quoi régler et pourquoi.
 using System;

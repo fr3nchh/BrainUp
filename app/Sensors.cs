@@ -1,4 +1,4 @@
-// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
 // Température du processeur via LibreHardwareMonitorLib (embarquée). Installe un pilote noyau :
 // demande les droits administrateur. Sans eux, ou si la lecture échoue, Temps.Cpu bascule sur un repli.
 using System;

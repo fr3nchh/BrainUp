@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
 // BrainUp : la fenêtre (MainWindow.xaml, chargée au démarrage) et ce qu'elle fait.
 using System;
 using System.Collections.Generic;

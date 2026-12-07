@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
 // BrainUp : la note du PC, le matériel, le nettoyage complet, la confidentialité, les applis préinstallées et les processus.
 using System;
 using System.Collections.Generic;

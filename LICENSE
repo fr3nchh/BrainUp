@@ -1,39 +1,21 @@
-Copyright (c) 2026 fr3nchh. Tous droits réservés. / All rights reserved.
+MIT License
 
-BrainUp — logiciel propriétaire.
+Copyright (c) 2026 fr3nchh
 
-FRANÇAIS
-Ce logiciel, son code source, le site web qui l'accompagne et tous les
-fichiers de ce dépôt sont la propriété exclusive de leur auteur (fr3nchh).
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Il est INTERDIT, sans autorisation écrite préalable de l'auteur, de :
-  - copier, reproduire ou redistribuer tout ou partie de ce code ou de ce site ;
-  - le modifier, le traduire ou en créer des œuvres dérivées ;
-  - le publier, le vendre, le louer ou l'intégrer dans un autre produit ;
-  - réutiliser le code, le design, les textes ou les ressources.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Le téléchargement et l'utilisation de l'application BrainUp à des fins
-personnelles sont autorisés. Aucun autre droit n'est accordé.
-
-Ce logiciel est fourni « tel quel », sans aucune garantie. L'auteur ne peut
-être tenu responsable d'un dommage résultant de son utilisation.
-
-ENGLISH
-This software, its source code, the accompanying website and all files in
-this repository are the exclusive property of their author (fr3nchh).
-
-Without the author's prior written permission, you MAY NOT: copy, reproduce,
-redistribute, modify, translate, create derivative works, publish, sell, rent,
-or incorporate into another product any part of this code, website, design,
-text or assets.
-
-Downloading and using the BrainUp application for personal purposes is
-permitted. No other rights are granted.
-
-This software is provided "as is", without warranty of any kind. The author is
-not liable for any damage arising from its use.
-
-Exception : le modèle 3D du cerveau provient de « Detailed Human Brain Model
-(3D) », Johnson J, NIH 3D (3DPX-021161), sous licence CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Cette licence s'applique à ce
-seul modèle, pas au reste du projet.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

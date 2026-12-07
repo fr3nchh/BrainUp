@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 fr3nchh - Tous droits réservés. Logiciel propriétaire, voir LICENSE.
+﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
 // BrainUp : le cerveau en chiffres de l'écran de démarrage, le même que sur le site (index.html).
 // Le site le dessine en WebGL2 ; ici c'est le même calcul fait par le processeur :
 // le modèle 3D (NIH 3D, CC BY 4.0) est rendu dans une petite image (1 pixel = 1 caractère),
