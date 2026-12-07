@@ -1,5 +1,5 @@
-﻿# Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-# Dessine l'icône de BrainUp (un éclair ambre sur fond sombre) : app\logo.png et app\BrainUp.ico.
+﻿# Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+# Draws the BrainUp icon (an amber lightning bolt on a dark background): app\logo.png and app\BrainUp.ico.
 Add-Type -AssemblyName System.Drawing
 
 function New-IconPng([int]$Size) {
@@ -22,7 +22,7 @@ function New-IconPng([int]$Size) {
 
 [IO.File]::WriteAllBytes("$PSScriptRoot\logo.png", (New-IconPng 256))
 
-# .ico avec des images PNG dedans (format accepté depuis Windows Vista)
+# .ico with PNG images inside (format accepted since Windows Vista)
 $sizes = 256, 48, 32, 24, 16
 $pngs = $sizes | ForEach-Object { , (New-IconPng $_) }
 $ms = New-Object System.IO.MemoryStream; $w = New-Object System.IO.BinaryWriter $ms
@@ -36,4 +36,4 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
 }
 foreach ($p in $pngs) { $w.Write($p) }
 $w.Flush(); [IO.File]::WriteAllBytes("$PSScriptRoot\BrainUp.ico", $ms.ToArray())
-'Icône créée'
+'Icon created'

@@ -1,5 +1,5 @@
-﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-// BrainUp : la fenêtre (MainWindow.xaml, chargée au démarrage) et ce qu'elle fait.
+﻿// Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+// BrainUp: the window (MainWindow.xaml, loaded at startup) and what it does.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -28,7 +28,7 @@ public static class App {
 
     [STAThread]
     static int Main(string[] args) {
-        // LibreHardwareMonitorLib et HidSharp sont embarquées dans l'exe : on les charge depuis les ressources.
+        // LibreHardwareMonitorLib and HidSharp are embedded in the exe: load them from the resources.
         AppDomain.CurrentDomain.AssemblyResolve += (s, e) => {
             string file = new AssemblyName(e.Name).Name + ".dll";
             using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream(file)) {
@@ -36,11 +36,11 @@ public static class App {
                 var buf = new byte[st.Length]; st.Read(buf, 0, buf.Length); return Assembly.Load(buf);
             }
         };
-        AppDomain.CurrentDomain.ProcessExit += (s, e) => Lhm.Close();   // décharge le pilote des capteurs
+        AppDomain.CurrentDomain.ProcessExit += (s, e) => Lhm.Close();   // unloads the sensor driver
         bool capture = args.Contains("--capture");
-        // Captures d'écran : dossier de données à part, avec des parties de démonstration.
+        // Screenshots: a separate data folder, with demo sessions.
         if (capture) { DataDir = System.IO.Path.Combine(args[Array.IndexOf(args, "--capture") + 1], "data"); Directory.CreateDirectory(DataDir); SelfTest.DemoHistory(); }
-        if (!capture) {   // l'app s'appelait GameBoost : on reprend ses réglages et son historique
+        if (!capture) {   // the app used to be called GameBoost: carry over its settings and history
             string old = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost");
             if (!Directory.Exists(DataDir) && Directory.Exists(old)) {
                 Directory.CreateDirectory(DataDir);
@@ -55,35 +55,35 @@ public static class App {
         if (args.Contains("--splashtest")) return Splash.Test(args[Array.IndexOf(args, "--splashtest") + 1]);
         if (args.Contains("--brainshot")) { Splash.Snapshot(args[Array.IndexOf(args, "--brainshot") + 1], 4); return 0; }
 
-        bool first, solo = args.Contains("--solo");   // --solo : lancement de test, à côté du BrainUp ouvert
+        bool first, solo = args.Contains("--solo");   // --solo: test launch, alongside the open BrainUp
         mutex = new Mutex(!solo, solo ? "GameBoost.App.Solo" : "GameBoost.App.Instance", out first);
         if (solo) { capture = false; first = true; }
         if (!first && args.Contains("--relaunch")) {
             try { first = mutex.WaitOne(8000); } catch (AbandonedMutexException) { first = true; }
         }
         if (!first && !capture && OlderRunning()) {
-            // Une version plus ancienne tourne encore : on lui demande de se fermer (elle remet tout comme avant), puis on prend sa place.
+            // An older version is still running: ask it to close (it restores everything), then take its place.
             try { EventWaitHandle.OpenExisting("GameBoost.App.Quit").Set(); } catch { }
             try { first = mutex.WaitOne(10000); } catch (AbandonedMutexException) { first = true; }
-            if (!first) {   // trop ancienne pour savoir se fermer seule
-                MessageBox.Show("Une ancienne version de BrainUp est encore ouverte.\n\nQuitte-la (clic droit sur son icône près de l'horloge, puis Quitter), puis relance BrainUp.",
+            if (!first) {   // too old to close on its own
+                MessageBox.Show("An older version of BrainUp is still open.\n\nQuit it (right-click its icon near the clock, then Quit), then relaunch BrainUp.",
                                 "BrainUp", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 0;
             }
         }
         if (!first && !capture) {
-            // BrainUp tourne déjà (peut-être caché près de l'horloge) : on lui demande de se montrer.
+            // BrainUp is already running (maybe hidden near the clock): ask it to show itself.
             try { EventWaitHandle.OpenExisting("GameBoost.App.Show").Set(); } catch { }
             return 0;
         }
 
-        if (!capture && !args.Contains("--tray")) Splash.Start();   // le cerveau en chiffres, pendant que l'app se prépare
+        if (!capture && !args.Contains("--tray")) Splash.Start();   // the brain in digits, while the app gets ready
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        // L'interface est créée avant app.Run() : sans ça, les « await » reprendraient hors du thread de la fenêtre.
+        // The UI is created before app.Run(): without this, the "await"s would resume off the window thread.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui = new MainUi(args);
-        app.DispatcherUnhandledException += (s, e) => { ui.Log("Erreur : " + e.Exception.Message, 2); e.Handled = true; };
-        if (solo) {   // test : rouvre l'app au bout de 6 s (le cerveau doit rejouer), puis la quitte
+        app.DispatcherUnhandledException += (s, e) => { ui.Log("Error: " + e.Exception.Message, 2); e.Handled = true; };
+        if (solo) {   // test: reopen the app after 6 s (the brain must replay), then quit it
             int n = 0; var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             timer.Tick += (s, e) => { if (++n == 1) ui.TestReopen(); else ui.Quit(); }; timer.Start();
         }
@@ -91,7 +91,7 @@ public static class App {
             var show = new EventWaitHandle(false, EventResetMode.AutoReset, "GameBoost.App.Show");
             var t = new Thread(() => { while (true) { show.WaitOne(); app.Dispatcher.BeginInvoke(new Action(ui.ShowWindow)); } });
             t.IsBackground = true; t.Start();
-            var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "GameBoost.App.Quit");   // une version plus récente prend la place
+            var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "GameBoost.App.Quit");   // a newer version takes over
             var q = new Thread(() => { quit.WaitOne(); app.Dispatcher.BeginInvoke(new Action(ui.Quit)); });
             q.IsBackground = true; q.Start();
         }
@@ -102,11 +102,11 @@ public static class App {
 
     public static void ReleaseInstance() { try { mutex.ReleaseMutex(); } catch { } }
 
-    // Vrai si le BrainUp déjà ouvert vient d'un .exe plus ancien que celui-ci (après une recompilation ou une mise à jour).
+    // True if the already-open BrainUp comes from an .exe older than this one (after a rebuild or an update).
     static bool OlderRunning() {
         try {
             int me = Process.GetCurrentProcess().Id; DateTime mine = File.GetLastWriteTimeUtc(Sys.ExePath);
-            foreach (var p in Process.GetProcessesByName("BrainUp").Concat(Process.GetProcessesByName("GameBoost"))) {   // GameBoost : l'ancien nom
+            foreach (var p in Process.GetProcessesByName("BrainUp").Concat(Process.GetProcessesByName("GameBoost"))) {   // GameBoost: the old name
                 using (p) {
                     if (p.Id == me) continue;
                     string path = Sys.ProcessPath(p.Id);
@@ -118,10 +118,10 @@ public static class App {
     }
 }
 
-// Petit graphique en ligne. Les valeurs négatives sont des paquets perdus (trait rouge).
+// Small inline chart. Negative values are lost packets (red mark).
 public class Spark : FrameworkElement {
     public int Keep = 60;
-    public double Max;   // 0 : échelle automatique
+    public double Max;   // 0: automatic scale
     public Color Stroke = Color.FromRgb(0xF0, 0xB2, 0x4A);
     readonly List<double> values = new List<double>();
 
@@ -155,7 +155,7 @@ public class Spark : FrameworkElement {
     }
 }
 
-// Le détail de la note du PC : une branche par domaine, plus elle va loin mieux c'est.
+// The breakdown of the PC score: one branch per area, the further it reaches the better.
 public class Radar : FrameworkElement {
     List<ScorePart> parts = new List<ScorePart>();
     public void Set(List<ScorePart> p) { parts = p; InvalidateVisual(); }
@@ -202,8 +202,8 @@ public class MainUi {
 
     readonly Window win;
     readonly Settings settings = Settings.Load();
-    readonly Booster booster = new Booster();      // boost du jeu en cours
-    readonly Booster pcBooster = new Booster();    // boost de tout le PC
+    readonly Booster booster = new Booster();      // boost of the current game
+    readonly Booster pcBooster = new Booster();    // boost of the whole PC
     readonly Ping pinger = new Ping();
     readonly bool capture; readonly string captureDir;
     readonly Spark cpuSpark, ramSpark, pingSpark, netSpark;
@@ -212,7 +212,7 @@ public class MainUi {
     long lastIdle, lastKernel, lastUser; int tick; bool pinging, analyzing, quitting, trayHinted;
     long binBytes;
     WinForms.NotifyIcon tray;
-    readonly List<int> recentPings = new List<int>();      // pour la note du réseau
+    readonly List<int> recentPings = new List<int>();      // for the network score
     readonly ProcWatch procs = new ProcWatch(); bool sampling, scoring, cleaningScan;
     readonly List<CleanTarget> cleanTargets = Cleaner.All();
     readonly Dictionary<string, bool> cleanPick = new Dictionary<string, bool>();
@@ -240,13 +240,13 @@ public class MainUi {
         netSpark = F<Spark>("NetSpark");
 
         WireNav(); WireSettings(); WireTools();
-        win.SourceInitialized += (s, e) => { int on = 1; Native.DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 20, ref on, 4); };   // barre de titre sombre
+        win.SourceInitialized += (s, e) => { int on = 1; Native.DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 20, ref on, 4); };   // dark title bar
         win.Closing += OnClosing;
         Application.Current.SessionEnding += (s, e) => { booster.Stop(); pcBooster.Stop(); };
 
-        Tb("AdminText").Text = Sys.IsAdmin ? "Mode administrateur : toutes les optimisations sont actives."
-                                           : "Sans droits administrateur : trois options sont inactives (voir Réglages).";
-        Log("BrainUp actif. En attente d'un jeu...", 0);
+        Tb("AdminText").Text = Sys.IsAdmin ? "Administrator mode: all optimizations are active."
+                                           : "Without administrator rights: three options are inactive (see Settings).";
+        Log("BrainUp active. Waiting for a game...", 0);
         SetStatus();
         foreach (var t in cleanTargets) cleanPick[t.Name] = t.Default && t.Usable;
         var chips = F<WrapPanel>("HardwareChips");
@@ -264,7 +264,7 @@ public class MainUi {
         if (!args.Contains("--tray")) Splash.ThenShow(Reveal);
     }
 
-    // ---------- Journal ----------
+    // ---------- Log ----------
     public void Log(string text, int level) {
         var panel = F<StackPanel>("LogPanel");
         panel.Children.Add(new TextBlock {
@@ -296,7 +296,7 @@ public class MainUi {
 
     void Status(string text) { Tb("ToolStatus").Text = text; Tb("CleanStatus").Text = text; }
 
-    // ---------- Boucle : toutes les secondes ----------
+    // ---------- Loop: every second ----------
     async void OnTick(object sender, EventArgs e) {
         tick++;
         long idle, kernel, user; Native.GetSystemTimes(out idle, out kernel, out user);
@@ -309,7 +309,7 @@ public class MainUi {
 
         int pct; long free, totalMB; Sys.Ram(out pct, out free, out totalMB);
         ramSpark.Push(100 - pct); Tb("RamValue").Text = (100 - pct) + " %";
-        Tb("RamSub").Text = string.Format(Sys.Fr, "{0:0.0} Go libres sur {1:0} Go", free / 1024.0, totalMB / 1024.0);
+        Tb("RamSub").Text = string.Format(Sys.Fr, "{0:0.0} GB free of {1:0} GB", free / 1024.0, totalMB / 1024.0);
 
         if (game != null && Sys.Exited(game)) EndGame();
         if (game == null && settings.Auto && tick % 2 == 0 && !capture) {
@@ -334,26 +334,26 @@ public class MainUi {
     void OnPing(int ms) {
         pingSpark.Push(ms); netSpark.Push(ms);
         recentPings.Add(ms); if (recentPings.Count > 30) recentPings.RemoveAt(0);
-        Tb("PingValue").Text = ms < 0 ? "perdu" : ms + " ms";
-        Tb("NetLive").Text = ms < 0 ? "paquet perdu" : "maintenant : " + ms + " ms";
+        Tb("PingValue").Text = ms < 0 ? "lost" : ms + " ms";
+        Tb("NetLive").Text = ms < 0 ? "packet lost" : "now: " + ms + " ms";
         if (game == null) return;
         samples.Add(ms);
         int avg = PingStats.Of(samples).Avg;
-        Tb("PingSub").Text = avg >= 0 ? "moyenne de la partie : " + avg + " ms" : PingLabel();
+        Tb("PingSub").Text = avg >= 0 ? "session average: " + avg + " ms" : PingLabel();
         bool spike = (ms >= 0 && ms > settings.LagThreshold) || samples.Skip(Math.Max(0, samples.Count - 6)).Count(x => x < 0) >= 2;
         if (spike && (DateTime.Now - lastAlert).TotalSeconds >= 60) {
             lastAlert = DateTime.Now;
-            Log(string.Format("[{0:HH:mm}] Lag : {1}", lastAlert, ms < 0 ? "paquets perdus" : string.Format("pic à {0} ms (moyenne {1} ms)", ms, avg)), 2);
+            Log(string.Format("[{0:HH:mm}] Lag: {1}", lastAlert, ms < 0 ? "lost packets" : string.Format("spike at {0} ms (average {1} ms)", ms, avg)), 2);
         }
     }
 
-    // ---------- Parties ----------
+    // ---------- Sessions ----------
     void StartGame(Process p) {
         game = p; gameStart = DateTime.Now; samples = new List<int>();
-        Log(string.Format("[{0:HH:mm}] Jeu détecté : {1}", gameStart, p.ProcessName), 1);
+        Log(string.Format("[{0:HH:mm}] Game detected: {1}", gameStart, p.ProcessName), 1);
         booster.Start(p, settings, Log);
         SetStatus();
-        TrayTip("Boost activé", Games.Pretty(p.ProcessName) + " : Windows est réglé pour ton jeu.");
+        TrayTip("Boost on", Games.Pretty(p.ProcessName) + ": Windows is tuned for your game.");
         RunAnalysis(true);
     }
 
@@ -362,27 +362,27 @@ public class MainUi {
         var s = new Session { Game = game.ProcessName, Start = gameStart, Minutes = Math.Round((DateTime.Now - gameStart).TotalMinutes, 1),
                               Ping = st.Avg, PingMax = st.Max, Loss = samples.Count > 0 ? st.Loss : -1 };
         History.Add(s);
-        Log(string.Format(Sys.Fr, "[fin] {0} : {1:0.0} min, ping moyen {2} ms, max {3} ms, perte {4} % (noté dans l'historique)",
+        Log(string.Format(Sys.Fr, "[end] {0}: {1:0.0} min, average ping {2} ms, max {3} ms, loss {4}% (recorded in history)",
                           s.Game, s.Minutes, st.Avg, st.Max, st.Loss), 0);
         booster.Stop();
-        Log("  Réglages remis comme avant.", 0);
+        Log("  Settings restored.", 0);
         game.Dispose(); game = null;
         Tb("PingSub").Text = PingLabel();
         SetStatus(); RefreshCheckup();
     }
 
-    string PingLabel() { return "vers Internet (" + settings.PingTarget + ")"; }
+    string PingLabel() { return "to the internet (" + settings.PingTarget + ")"; }
 
     void SetStatus() {
         var chips = new List<string>(pcBooster.Active);
         chips.AddRange(booster.Active.Where(c => !chips.Contains(c)));
-        if (game != null) ShowStatus(true, pcBooster.Running ? "Jeu et PC boostés" : "Boost actif", Games.Pretty(game.ProcessName),
-            string.Format("En jeu depuis {0:HH:mm}. Tout revient comme avant quand tu quittes le jeu.", gameStart), chips);
-        else if (pcBooster.Running) ShowStatus(true, "PC boosté", "Tout le PC est boosté",
-            settings.Auto ? "Et dès qu'un jeu se lance, BrainUp le règle en plus pour lui. Coupe l'interrupteur pour tout remettre comme avant."
-                          : "Coupe l'interrupteur pour tout remettre comme avant.", chips);
-        else if (settings.Auto) ShowStatus(false, "En veille", "En attente d'un jeu", "Lance un jeu : BrainUp le repère tout seul et règle Windows pour lui.", null);
-        else ShowStatus(false, "Boost automatique coupé", "BrainUp ne touche à rien", "Réactive le boost automatique pour qu'il règle Windows à chaque partie.", null);
+        if (game != null) ShowStatus(true, pcBooster.Running ? "Game and PC boosted" : "Boost on", Games.Pretty(game.ProcessName),
+            string.Format("Playing since {0:HH:mm}. Everything is restored when you quit the game.", gameStart), chips);
+        else if (pcBooster.Running) ShowStatus(true, "PC boosted", "The whole PC is boosted",
+            settings.Auto ? "And as soon as a game launches, BrainUp also tunes it for that game. Turn off the switch to restore everything."
+                          : "Turn off the switch to restore everything.", chips);
+        else if (settings.Auto) ShowStatus(false, "Idle", "Waiting for a game", "Launch a game: BrainUp spots it on its own and tunes Windows for it.", null);
+        else ShowStatus(false, "Automatic boost off", "BrainUp isn't touching anything", "Turn automatic boost back on so it tunes Windows for each session.", null);
     }
 
     void ShowStatus(bool active, string kicker, string title, string sub, IEnumerable<string> chips) {
@@ -399,7 +399,7 @@ public class MainUi {
                 });
     }
 
-    // ---------- Bilan du PC ----------
+    // ---------- PC checkup ----------
     void RefreshCheckup() {
         var list = F<StackPanel>("CheckupList"); list.Children.Clear();
         foreach (var f in Checkup.Run()) {
@@ -412,7 +412,7 @@ public class MainUi {
             Grid.SetColumn(t, 1); row.Children.Add(t);
             if (f.Uri != null) {
                 string uri = f.Uri;
-                var b = new Button { Content = "Régler", Style = (Style)win.FindResource("Small"), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+                var b = new Button { Content = "Fix", Style = (Style)win.FindResource("Small"), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
                 b.Click += (s, e) => { try { Process.Start(uri); } catch { } };
                 Grid.SetColumn(b, 2); row.Children.Add(b);
             }
@@ -420,14 +420,14 @@ public class MainUi {
         }
     }
 
-    // ---------- Outils, nettoyage ----------
+    // ---------- Tools, cleanup ----------
     void WireTools() {
         Func<Button, Task> freeRam = async b => {
-            b.IsEnabled = false; Status("Libération de la RAM…");
+            b.IsEnabled = false; Status("Freeing the RAM…");
             int skip = game != null ? game.Id : -1;
             long mb = await Task.Run(() => Tools.FreeRam(skip));
-            Status(mb + " Mo de RAM libérés.");
-            Log("  RAM libérée à la main : " + mb + " Mo", 1);
+            Status(mb + " MB of RAM freed.");
+            Log("  RAM freed manually: " + mb + " MB", 1);
             b.IsEnabled = true;
         };
         F<Button>("BtnRam").Click += async (s, e) => await freeRam((Button)s);
@@ -435,7 +435,7 @@ public class MainUi {
         F<Button>("QuickClean").Click += (s, e) => Go("Clean");
         F<Button>("QuickNet").Click += (s, e) => {
             bool ok = Tools.FlushDns();
-            if (ok) Log("  Cache DNS vidé", 1);
+            if (ok) Log("  DNS cache cleared", 1);
             Go("Net"); RunAnalysis(false);
         };
         F<Button>("BtnAnalyze").Click += (s, e) => RunAnalysis(false);
@@ -445,84 +445,84 @@ public class MainUi {
         F<Button>("BtnOptimize").Click += async (s, e) => {
             var picks = cleanTargets.Where(t => t.Default && t.Usable && t.Size > 0).ToList();
             long junk = picks.Sum(t => t.Size);
-            string msg = "BrainUp va :\n\n- libérer la RAM des applis ouvertes\n"
-                + (Sys.IsAdmin ? "- vider la mémoire en attente\n" : "")
-                + (junk > 0 ? "- supprimer " + Sys.Size(junk) + " de fichiers inutiles : " + string.Join(", ", picks.Select(t => t.Name.ToLower(Sys.Fr))) + "\n" : "")
-                + "- vider le cache DNS\n\nTes documents, tes jeux et la corbeille ne sont pas touchés.";
-            if (MessageBox.Show(win, msg, "Optimiser tout", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-            var b = (Button)s; b.IsEnabled = false; Status("Optimisation…");
+            string msg = "BrainUp will:\n\n- free the RAM from open apps\n"
+                + (Sys.IsAdmin ? "- clear standby memory\n" : "")
+                + (junk > 0 ? "- delete " + Sys.Size(junk) + " of junk files: " + string.Join(", ", picks.Select(t => t.Name.ToLower(Sys.Fr))) + "\n" : "")
+                + "- clear the DNS cache\n\nYour documents, your games and the Recycle Bin are not touched.";
+            if (MessageBox.Show(win, msg, "Optimize all", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            var b = (Button)s; b.IsEnabled = false; Status("Optimizing…");
             int skip = game != null ? game.Id : -1;
             var r = await Task.Run(() => Tuple.Create(Tools.FreeRam(skip), Sys.IsAdmin && Native.PurgeStandby(), picks.Sum(t => t.Clean()), Tools.FlushDns()));
-            var done = new List<string> { r.Item1 + " Mo de RAM libérés" };
-            if (r.Item2) done.Add("mémoire en attente vidée");
-            if (r.Item3 > 0) done.Add(Sys.Size(r.Item3) + " de fichiers supprimés");
-            if (r.Item4) done.Add("cache DNS vidé");
-            Status("Fait : " + string.Join(", ", done) + ".");
-            Log("  Optimisation : " + string.Join(", ", done), 1);
+            var done = new List<string> { r.Item1 + " MB of RAM freed" };
+            if (r.Item2) done.Add("standby memory cleared");
+            if (r.Item3 > 0) done.Add(Sys.Size(r.Item3) + " of files deleted");
+            if (r.Item4) done.Add("DNS cache cleared");
+            Status("Done: " + string.Join(", ", done) + ".");
+            Log("  Optimization: " + string.Join(", ", done), 1);
             b.IsEnabled = true; RefreshClean(); RefreshDisk(); RefreshScore();
         };
 
         F<Button>("BtnClean").Click += async (s, e) => {
             var picks = cleanTargets.Where(t => t.Usable && cleanPick[t.Name] && t.Size > 0).ToList();
-            if (picks.Count == 0) { Status("Rien à nettoyer dans ta sélection."); return; }
-            string msg = "Supprimer " + Sys.Size(picks.Sum(t => t.Size)) + " ?\n\n" + string.Join("\n", picks.Select(t => "- " + t.Name + " : " + Sys.Size(t.Size)))
-                       + "\n\nLes fichiers en cours d'utilisation sont ignorés.";
-            if (MessageBox.Show(win, msg, "Nettoyage", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-            var b = (Button)s; b.IsEnabled = false; Status("Nettoyage…");
+            if (picks.Count == 0) { Status("Nothing to clean in your selection."); return; }
+            string msg = "Delete " + Sys.Size(picks.Sum(t => t.Size)) + "?\n\n" + string.Join("\n", picks.Select(t => "- " + t.Name + ": " + Sys.Size(t.Size)))
+                       + "\n\nFiles in use are skipped.";
+            if (MessageBox.Show(win, msg, "Cleanup", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            var b = (Button)s; b.IsEnabled = false; Status("Cleaning…");
             long n = await Task.Run(() => picks.Sum(t => t.Clean()));
-            Status(Sys.Size(n) + " supprimés.");
-            Log("  Nettoyage : " + Sys.Size(n) + " supprimés", 1);
+            Status(Sys.Size(n) + " deleted.");
+            Log("  Cleanup: " + Sys.Size(n) + " deleted", 1);
             b.IsEnabled = true; RefreshClean(); RefreshDisk(); RefreshScore();
         };
 
         var sb = F<Button>("BtnStandby");
         sb.IsEnabled = Sys.IsAdmin;
-        Tb("StandbyInfo").Text = Sys.IsAdmin ? "la mémoire gardée « au cas où », qui peut faire saccader" : "demande les droits administrateur (voir Réglages)";
+        Tb("StandbyInfo").Text = Sys.IsAdmin ? "memory kept 'just in case', which can cause stutter" : "needs administrator rights (see Settings)";
         sb.Click += async (s, e) => {
             sb.IsEnabled = false;
             bool ok = await Task.Run(() => Native.PurgeStandby());
-            Status(ok ? "Mémoire en attente vidée." : "Windows a refusé de vider la mémoire en attente.");
-            if (ok) Log("  Mémoire en attente vidée à la main", 1);
+            Status(ok ? "Standby memory cleared." : "Windows refused to clear standby memory.");
+            if (ok) Log("  Standby memory cleared manually", 1);
             sb.IsEnabled = true;
         };
         F<Button>("BtnBin").Click += async (s, e) => {
-            if (binBytes <= 0) { Status("La corbeille est déjà vide."); return; }
-            if (MessageBox.Show(win, "Supprimer définitivement " + Sys.Size(binBytes) + " de la corbeille ?\n\nCes fichiers ne pourront plus être récupérés.",
-                                "Vider la corbeille", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+            if (binBytes <= 0) { Status("The Recycle Bin is already empty."); return; }
+            if (MessageBox.Show(win, "Permanently delete " + Sys.Size(binBytes) + " from the Recycle Bin?\n\nThese files can't be recovered.",
+                                "Empty Recycle Bin", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
             long n = binBytes;
             bool ok = await Task.Run(() => Tools.EmptyRecycleBin());
-            Status(ok ? "Corbeille vidée : " + Sys.Size(n) + " libérés." : "Windows n'a pas pu vider la corbeille.");
-            if (ok) Log("  Corbeille vidée : " + Sys.Size(n), 1);
+            Status(ok ? "Recycle Bin emptied: " + Sys.Size(n) + " freed." : "Windows couldn't empty the Recycle Bin.");
+            if (ok) Log("  Recycle Bin emptied: " + Sys.Size(n), 1);
             RefreshBin(); RefreshDisk();
         };
         F<Button>("BtnDns").Click += (s, e) => {
             bool ok = Tools.FlushDns();
-            Status(ok ? "Cache DNS vidé." : "Windows n'a pas pu vider le cache DNS.");
-            if (ok) Log("  Cache DNS vidé", 1);
+            Status(ok ? "DNS cache cleared." : "Windows couldn't clear the DNS cache.");
+            if (ok) Log("  DNS cache cleared", 1);
         };
         var fdns = F<Button>("BtnFastDns");
         fdns.IsEnabled = Sys.IsAdmin; RefreshFastDns();
         fdns.Click += async (s, e) => {
             bool on = FastDns.IsOn();
-            fdns.IsEnabled = false; Status(on ? "Retour au DNS automatique…" : "Passage au DNS rapide (Cloudflare)…");
+            fdns.IsEnabled = false; Status(on ? "Back to automatic DNS…" : "Switching to fast DNS (Cloudflare)…");
             int n = await Task.Run(() => FastDns.Set(!on));
-            if (n == 0) Status("Aucune carte réseau connectée à changer.");
-            else if (!on) Status("DNS rapide activé sur " + n + (n > 1 ? " cartes" : " carte") + " (Cloudflare 1.1.1.1).");
-            else Status("DNS remis en automatique sur " + n + (n > 1 ? " cartes." : " carte."));
-            if (n > 0) Log("  DNS rapide " + (on ? "désactivé" : "activé") + " (" + n + ")", 1);
+            if (n == 0) Status("No connected network adapter to change.");
+            else if (!on) Status("Fast DNS turned on for " + n + (n > 1 ? " adapters" : " adapter") + " (Cloudflare 1.1.1.1).");
+            else Status("DNS set back to automatic on " + n + (n > 1 ? " adapters." : " adapter."));
+            if (n > 0) Log("  Fast DNS " + (on ? "turned off" : "turned on") + " (" + n + ")", 1);
             fdns.IsEnabled = Sys.IsAdmin; RefreshFastDns();
         };
         var hiber = F<Button>("BtnHiber");
         hiber.IsEnabled = Sys.IsAdmin; RefreshHiber();
         hiber.Click += async (s, e) => {
             bool on = HiberOn();
-            hiber.IsEnabled = false; Status(on ? "Désactivation de la veille prolongée…" : "Réactivation de la veille prolongée…");
+            hiber.IsEnabled = false; Status(on ? "Turning off hibernation…" : "Turning hibernation back on…");
             long before = SysFree();
             await Task.Run(() => Sys.Run(Sys.PowerCfg, "/hibernate " + (on ? "off" : "on")));
             long delta = SysFree() - before;
-            if (!on) Status("Veille prolongée réactivée.");
-            else Status(delta > 0 ? "Veille prolongée désactivée : " + Sys.Size(delta) + " récupérés." : "Veille prolongée désactivée.");
-            Log("  Veille prolongée " + (on ? "désactivée" : "réactivée"), 1);
+            if (!on) Status("Hibernation turned back on.");
+            else Status(delta > 0 ? "Hibernation turned off: " + Sys.Size(delta) + " reclaimed." : "Hibernation turned off.");
+            Log("  Hibernation " + (on ? "turned off" : "turned back on"), 1);
             hiber.IsEnabled = Sys.IsAdmin; RefreshHiber(); RefreshDisk();
         };
         var rsv = F<Button>("BtnReserved");
@@ -530,42 +530,42 @@ public class MainUi {
         rsv.Click += async (s, e) => {
             rsv.IsEnabled = false;
             bool on = await Task.Run(() => ReservedOn());
-            Status(on ? "Désactivation du stockage réservé…" : "Réactivation du stockage réservé…");
+            Status(on ? "Turning off reserved storage…" : "Turning reserved storage back on…");
             long before = SysFree();
             await Task.Run(() => Sys.Run(Dism, "/Online /Set-ReservedStorageState /State:" + (on ? "Disabled" : "Enabled")));
             bool ok = Sys.LastExit == 0; long delta = SysFree() - before;
-            if (!ok) Status("Windows a refusé : le stockage réservé peut être verrouillé pendant une mise à jour.");
-            else if (on) Status(delta > 0 ? "Stockage réservé désactivé : " + Sys.Size(delta) + " récupérés." : "Stockage réservé désactivé (effet au prochain nettoyage de Windows).");
-            else Status("Stockage réservé réactivé.");
-            if (ok) Log("  Stockage réservé " + (on ? "désactivé" : "réactivé"), 1);
+            if (!ok) Status("Windows refused: reserved storage may be locked during an update.");
+            else if (on) Status(delta > 0 ? "Reserved storage turned off: " + Sys.Size(delta) + " reclaimed." : "Reserved storage turned off (takes effect at the next Windows cleanup).");
+            else Status("Reserved storage turned back on.");
+            if (ok) Log("  Reserved storage " + (on ? "turned off" : "turned back on"), 1);
             rsv.IsEnabled = Sys.IsAdmin; RefreshReserved(); RefreshDisk();
         };
         F<Button>("BtnPrivacyAll").Click += (s, e) => {
             int n = 0;
             foreach (var t in Privacy.All) if (!t.IsOn && (!t.Admin || Sys.IsAdmin) && t.Set(true)) n++;
-            if (n > 0) Log("  Confidentialité : " + n + " réglages coupés", 1);
+            if (n > 0) Log("  Privacy: " + n + " settings turned off", 1);
             RefreshPrivacy(); RefreshScore();
         };
     }
 
     async void RefreshBin() {
         binBytes = await Task.Run(() => Tools.RecycleBinSize());
-        Tb("BinInfo").Text = binBytes > 0 ? Sys.Size(binBytes) + " dans la corbeille." : "La corbeille est vide.";
+        Tb("BinInfo").Text = binBytes > 0 ? Sys.Size(binBytes) + " in the Recycle Bin." : "The Recycle Bin is empty.";
     }
 
     async void RefreshClean() {
         if (cleaningScan) return;
         cleaningScan = true;
-        Tb("QuickCleanSub").Text = "calcul de la place…";
+        Tb("QuickCleanSub").Text = "measuring space…";
         await Task.Run(() => { foreach (var t in cleanTargets) if (t.Usable) t.Measure(); });
         cleaningScan = false;
 
         long safe = cleanTargets.Where(t => t.Default && t.Usable).Sum(t => t.Size);
-        Tb("QuickCleanSub").Text = Sys.Size(safe) + " à récupérer";
+        Tb("QuickCleanSub").Text = Sys.Size(safe) + " to reclaim";
         var list = F<StackPanel>("CleanList"); list.Children.Clear();
         Action total = () => {
             long n = cleanTargets.Where(t => t.Usable && cleanPick[t.Name]).Sum(t => t.Size);
-            F<Button>("BtnClean").Content = "Nettoyer la sélection (" + Sys.Size(n) + ")";
+            F<Button>("BtnClean").Content = "Clean selection (" + Sys.Size(n) + ")";
         };
         foreach (var it in cleanTargets) {
             var t = it;
@@ -575,7 +575,7 @@ public class MainUi {
             head.Children.Add(new TextBlock { Text = t.Name });
             var cb = new CheckBox {
                 Style = (Style)win.FindResource("Toggle"), IsChecked = t.Usable && cleanPick[t.Name], IsEnabled = t.Usable, Margin = new Thickness(0, 0, 0, 16),
-                Content = new StackPanel { Children = { head, new TextBlock { Text = t.Usable ? t.Note : t.Note + " Demande les droits administrateur.", Style = (Style)win.FindResource("Note") } } }
+                Content = new StackPanel { Children = { head, new TextBlock { Text = t.Usable ? t.Note : t.Note + " Needs administrator rights.", Style = (Style)win.FindResource("Note") } } }
             };
             RoutedEventHandler h = (s, e) => { cleanPick[t.Name] = cb.IsChecked == true; total(); };
             cb.Checked += h; cb.Unchecked += h;
@@ -589,23 +589,23 @@ public class MainUi {
         if (d.TotalSize <= 0) return;
         double used = 100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize;
         Tb("DiskValue").Text = Math.Round(used) + " %";
-        Tb("DiskSub").Text = string.Format(Sys.Fr, "{0:0} Go libres sur {1:0} Go", d.AvailableFreeSpace / 1073741824.0, d.TotalSize / 1073741824.0);
+        Tb("DiskSub").Text = string.Format(Sys.Fr, "{0:0} GB free of {1:0} GB", d.AvailableFreeSpace / 1073741824.0, d.TotalSize / 1073741824.0);
         var bar = F<Border>("DiskBar"); var parent = (FrameworkElement)bar.Parent;
         bar.Width = parent.ActualWidth * used / 100; bar.Background = used > 90 ? Hex("#E06C5A") : Warn;
     }
 
-    // ---------- Espace disque : veille prolongée + stockage réservé ----------
+    // ---------- Disk space: hibernation + reserved storage ----------
     static readonly string Dism = System.IO.Path.Combine(Environment.SystemDirectory, "Dism.exe");
 
     static long SysFree() {
         try { return new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)).AvailableFreeSpace; } catch { return 0; }
     }
     void RefreshFastDns() {
-        if (!Sys.IsAdmin) { Tb("FastDnsInfo").Text = "demande les droits administrateur (voir Réglages)"; return; }
+        if (!Sys.IsAdmin) { Tb("FastDnsInfo").Text = "needs administrator rights (see Settings)"; return; }
         bool on = FastDns.IsOn();
-        F<Button>("BtnFastDns").Content = on ? "DNS automatique" : "DNS rapide";
-        Tb("FastDnsInfo").Text = on ? "sur Cloudflare (1.1.1.1) ; reviens en automatique si un site ne répond plus."
-                                    : "bascule tes cartes réseau sur Cloudflare (1.1.1.1) : résolution des noms plus rapide. Réversible.";
+        F<Button>("BtnFastDns").Content = on ? "Automatic DNS" : "Fast DNS";
+        Tb("FastDnsInfo").Text = on ? "on Cloudflare (1.1.1.1); switch back to automatic if a site stops responding."
+                                    : "switches your network adapters to Cloudflare (1.1.1.1): faster name resolution. Reversible.";
     }
     static bool HiberOn() {
         var v = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled");
@@ -614,25 +614,25 @@ public class MainUi {
     static bool ReservedOn() {
         string o = Sys.Run(Dism, "/Online /Get-ReservedStorageState");
         var m = System.Text.RegularExpressions.Regex.Match(o, @":\s*([01])\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
-        return m.Success ? m.Groups[1].Value == "1" : true;   // par défaut : supposé activé
+        return m.Success ? m.Groups[1].Value == "1" : true;   // default: assumed enabled
     }
     void RefreshHiber() {
-        if (!Sys.IsAdmin) { Tb("HiberInfo").Text = "demande les droits administrateur (voir Réglages)"; return; }
+        if (!Sys.IsAdmin) { Tb("HiberInfo").Text = "needs administrator rights (see Settings)"; return; }
         bool on = HiberOn();
-        F<Button>("BtnHiber").Content = on ? "Désactiver" : "Réactiver";
-        Tb("HiberInfo").Text = on ? "hiberfil.sys occupe plusieurs Go (≈ ta RAM). À couper si tu n'utilises jamais la mise en veille prolongée."
-                                  : "veille prolongée désactivée ; l'espace est récupéré.";
+        F<Button>("BtnHiber").Content = on ? "Turn off" : "Turn on";
+        Tb("HiberInfo").Text = on ? "hiberfil.sys takes several GB (≈ your RAM). Turn it off if you never use hibernation."
+                                  : "hibernation turned off; the space is reclaimed.";
     }
     async void RefreshReserved() {
-        if (!Sys.IsAdmin) { Tb("ReservedInfo").Text = "demande les droits administrateur (voir Réglages)"; return; }
-        Tb("ReservedInfo").Text = "lecture de l'état…";
+        if (!Sys.IsAdmin) { Tb("ReservedInfo").Text = "needs administrator rights (see Settings)"; return; }
+        Tb("ReservedInfo").Text = "reading the state…";
         bool on = await Task.Run(() => ReservedOn());
-        F<Button>("BtnReserved").Content = on ? "Désactiver" : "Réactiver";
-        Tb("ReservedInfo").Text = on ? "Windows réserve ≈ 7 Go pour ses mises à jour. Désactiver rend la place (effet au prochain nettoyage de Windows)."
-                                     : "stockage réservé désactivé.";
+        F<Button>("BtnReserved").Content = on ? "Turn off" : "Turn on";
+        Tb("ReservedInfo").Text = on ? "Windows reserves ≈ 7 GB for its updates. Turning it off frees the space (takes effect at the next Windows cleanup)."
+                                     : "reserved storage turned off.";
     }
 
-    // ---------- Températures ----------
+    // ---------- Temperatures ----------
     bool tempsBusy;
     async void RefreshTemps() {
         if (tempsBusy) return;
@@ -646,10 +646,10 @@ public class MainUi {
     void SetTemp(string value, string sub, TempReading t) {
         Tb(value).Text = t.Ok ? t.Celsius + " °C" : "–";
         Tb(value).Foreground = !t.Ok ? Ash : t.Celsius >= 85 ? Hex("#E06C5A") : t.Celsius >= 70 ? Warn : Ok;
-        Tb(sub).Text = t.Ok ? (t.Celsius >= 85 ? "chaud — vérifie l'aération" : t.Celsius >= 70 ? "tiède, normal en jeu" : "bonne température") : t.Note;
+        Tb(sub).Text = t.Ok ? (t.Celsius >= 85 ? "hot — check airflow" : t.Celsius >= 70 ? "warm, normal in game" : "good temperature") : t.Note;
     }
 
-    // ---------- Note du PC ----------
+    // ---------- PC score ----------
     async void RefreshScore() {
         if (scoring) return;
         scoring = true;
@@ -659,18 +659,18 @@ public class MainUi {
         scoring = false;
         int note = (int)Math.Round(parts.Average(p => p.Value));
         Tb("ScoreValue").Text = note.ToString();
-        Tb("ScoreTitle").Text = note >= 90 ? "Excellent état" : note >= 75 ? "Bon état" : note >= 55 ? "Peut mieux faire" : "À optimiser";
+        Tb("ScoreTitle").Text = note >= 90 ? "Excellent shape" : note >= 75 ? "Good shape" : note >= 55 ? "Room to improve" : "Needs optimizing";
         var weak = parts.Where(p => p.Value < 100).OrderBy(p => p.Value).FirstOrDefault();
-        Tb("ScoreWeak").Text = weak == null ? "Tout est au maximum." : string.Format("Le point le plus faible : {0}, {1} sur 100. Pour gagner des points, {2}.", weak.Name.ToLower(Sys.Fr), weak.Value, weak.Hint);
+        Tb("ScoreWeak").Text = weak == null ? "Everything is maxed out." : string.Format("The weakest point: {0}, {1} out of 100. To gain points, {2}.", weak.Name.ToLower(Sys.Fr), weak.Value, weak.Hint);
         F<Radar>("ScoreRadar").Set(parts);
     }
 
-    // ---------- Assistant (IA locale) ----------
+    // ---------- Assistant (local AI) ----------
     bool advising;
     async void RefreshAdvisor() {
         if (advising) return;
         advising = true;
-        Tb("AdvisorHead").Text = "Analyse de ton PC…";
+        Tb("AdvisorHead").Text = "Analyzing your PC…";
         F<StackPanel>("AdvisorList").Children.Clear();
         var pings = recentPings.ToList(); string target = settings.PingTarget;
         bool boosting = pcBooster.Running, admin = Sys.IsAdmin;
@@ -721,37 +721,37 @@ public class MainUi {
             case "boost": StartPcBoost(); break;
             case "privacy": {
                 int n = 0; foreach (var t in Privacy.All) if (!t.IsOn && (!t.Admin || Sys.IsAdmin) && t.Set(true)) n++;
-                if (n > 0) Log("  Confidentialité : " + n + " réglages coupés", 1);
+                if (n > 0) Log("  Privacy: " + n + " settings turned off", 1);
                 RefreshPrivacy(); break;
             }
             case "ram": {
                 b.IsEnabled = false; int skip = game != null ? game.Id : -1;
                 long mb = await Task.Run(() => Tools.FreeRam(skip));
                 if (Sys.IsAdmin) await Task.Run(() => Native.PurgeStandby());
-                Log("  RAM libérée : " + mb + " Mo", 1); b.IsEnabled = true; break;
+                Log("  RAM freed: " + mb + " MB", 1); b.IsEnabled = true; break;
             }
             case "clean": {
                 var picks = cleanTargets.Where(t => t.Default && t.Usable && t.Size > 0).ToList();
-                if (picks.Count == 0) { Status("Rien à nettoyer."); return; }
-                string msg = "Supprimer " + Sys.Size(picks.Sum(t => t.Size)) + " de fichiers inutiles ?\n\n"
-                           + "Tes documents, tes jeux et la corbeille ne sont pas touchés. Les fichiers en cours d'utilisation sont ignorés.";
-                if (MessageBox.Show(win, msg, "Nettoyage", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                if (picks.Count == 0) { Status("Nothing to clean."); return; }
+                string msg = "Delete " + Sys.Size(picks.Sum(t => t.Size)) + " of junk files?\n\n"
+                           + "Your documents, your games and the Recycle Bin are not touched. Files in use are skipped.";
+                if (MessageBox.Show(win, msg, "Cleanup", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
                 b.IsEnabled = false;
                 long n = await Task.Run(() => picks.Sum(t => t.Clean()));
-                Log("  Nettoyage : " + Sys.Size(n) + " supprimés", 1);
+                Log("  Cleanup: " + Sys.Size(n) + " deleted", 1);
                 b.IsEnabled = true; RefreshClean(); RefreshDisk(); break;
             }
         }
         RefreshScore(); RefreshAdvisor();
     }
 
-    // ---------- Processus ----------
+    // ---------- Processes ----------
     async void RefreshProcs() {
-        if (sampling || F<StackPanel>("ProcList").IsMouseOver) return;   // pas de rafraîchissement sous la souris : les boutons ne bougent pas
+        if (sampling || F<StackPanel>("ProcList").IsMouseOver) return;   // no refresh under the mouse: the buttons don't move
         sampling = true;
         var all = await Task.Run(() => procs.Sample());
         sampling = false;
-        Tb("ProcSummary").Text = string.Format("{0} applis et processus en cours. Les 30 qui prennent le plus de mémoire :", all.Sum(g => g.Count));
+        Tb("ProcSummary").Text = string.Format("{0} apps and processes running. The 30 taking the most memory:", all.Sum(g => g.Count));
 
         Func<Grid> row = () => {
             var g = new Grid();
@@ -763,7 +763,7 @@ public class MainUi {
         var head = F<Grid>("ProcHeader");
         if (head.Children.Count == 0) {
             head.ColumnDefinitions.Clear();
-            var h = row(); string[] titles = { "Appli", "Nombre", "Mémoire", "Processeur", "" };
+            var h = row(); string[] titles = { "App", "Count", "Memory", "Processor", "" };
             for (int i = 0; i < titles.Length; i++) put(h, i, new TextBlock { Text = titles[i], Foreground = Ash, FontSize = 13 });
             head.Children.Add(h);
         }
@@ -779,14 +779,14 @@ public class MainUi {
             put(r, 3, new TextBlock { Text = g.Cpu.ToString("0.0", Sys.Fr) + " %", VerticalAlignment = VerticalAlignment.Center, Foreground = g.Cpu > 20 ? Warn : Text });
             if (!g.Protected) {
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                var slow = new Button { Content = "Ralentir", Style = (Style)win.FindResource("Small"), Margin = new Thickness(0, 0, 8, 0),
-                                        ToolTip = "Passe derrière les autres applis jusqu'à sa fermeture." };
-                slow.Click += (s, e) => { int n = ProcWatch.Lower(g); Log("  " + g.Display + " ralenti (" + n + " processus)", 1); };
-                var kill = new Button { Content = "Fermer", Style = (Style)win.FindResource("Small") };
+                var slow = new Button { Content = "Slow down", Style = (Style)win.FindResource("Small"), Margin = new Thickness(0, 0, 8, 0),
+                                        ToolTip = "Falls behind the other apps until it closes." };
+                slow.Click += (s, e) => { int n = ProcWatch.Lower(g); Log("  " + g.Display + " slowed down (" + n + " processes)", 1); };
+                var kill = new Button { Content = "Close", Style = (Style)win.FindResource("Small") };
                 kill.Click += (s, e) => {
-                    if (MessageBox.Show(win, "Fermer " + g.Display + " (" + g.Count + " processus) ?\n\nCe qui n'est pas enregistré dans cette appli sera perdu.",
-                                        "Fermer une appli", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
-                    int n = ProcWatch.Kill(g); Log("  " + g.Display + " fermé (" + n + " processus)", 1);
+                    if (MessageBox.Show(win, "Close " + g.Display + " (" + g.Count + " processes)?\n\nAnything unsaved in this app will be lost.",
+                                        "Close an app", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                    int n = ProcWatch.Kill(g); Log("  " + g.Display + " closed (" + n + " processes)", 1);
                     RefreshProcs();
                 };
                 acts.Children.Add(slow); acts.Children.Add(kill);
@@ -796,7 +796,7 @@ public class MainUi {
         }
     }
 
-    // ---------- Windows : confidentialité, applis préinstallées ----------
+    // ---------- Windows: privacy, preinstalled apps ----------
     void RefreshPrivacy() {
         var list = F<StackPanel>("PrivacyList"); list.Children.Clear();
         foreach (var it in Privacy.All) {
@@ -804,12 +804,12 @@ public class MainUi {
             var cb = new CheckBox {
                 Style = (Style)win.FindResource("Toggle"), IsChecked = t.IsOn, IsEnabled = can, Margin = new Thickness(0, 0, 0, 16),
                 Content = new StackPanel { Children = { new TextBlock { Text = t.Name },
-                    new TextBlock { Text = can ? t.Note : t.Note + " Demande les droits administrateur (Réglages).", Style = (Style)win.FindResource("Note") } } }
+                    new TextBlock { Text = can ? t.Note : t.Note + " Needs administrator rights (Settings).", Style = (Style)win.FindResource("Note") } } }
             };
             RoutedEventHandler h = (s, e) => {
                 bool on = cb.IsChecked == true;
                 if (!t.Set(on)) { cb.IsChecked = t.IsOn; return; }
-                Log("  Confidentialité : " + t.Name.ToLower(Sys.Fr) + (on ? "" : " (annulé)"), on ? 1 : 0);
+                Log("  Privacy: " + t.Name.ToLower(Sys.Fr) + (on ? "" : " (undone)"), on ? 1 : 0);
                 RefreshScore();
             };
             cb.Checked += h; cb.Unchecked += h;
@@ -819,59 +819,59 @@ public class MainUi {
 
     async void RefreshBloat() {
         var list = F<StackPanel>("BloatList"); list.Children.Clear();
-        Tb("BloatSummary").Text = "Recherche des applis…";
+        Tb("BloatSummary").Text = "Looking for apps…";
         var items = await Task.Run(() => Bloatware.List());
-        Tb("BloatSummary").Text = items.Count == 0 ? "Aucune appli superflue trouvée : Windows est déjà propre." : items.Count + " applis superflues installées.";
+        Tb("BloatSummary").Text = items.Count == 0 ? "No unnecessary apps found: Windows is already clean." : items.Count + " unnecessary apps installed.";
         foreach (var it in items) {
             var b = it;
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var btn = new Button { Content = "Désinstaller", Style = (Style)win.FindResource("Small"), VerticalAlignment = VerticalAlignment.Center };
+            var btn = new Button { Content = "Uninstall", Style = (Style)win.FindResource("Small"), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(btn, Dock.Right); row.Children.Add(btn);
             row.Children.Add(new StackPanel { Children = { new TextBlock { Text = b.Label }, new TextBlock { Text = b.Note, Style = (Style)win.FindResource("Note"), FontSize = 12 } } });
             btn.Click += async (s, e) => {
-                if (MessageBox.Show(win, "Désinstaller " + b.Label + " ?\n\nTu pourras la réinstaller depuis le Microsoft Store.", "Applis préinstallées",
+                if (MessageBox.Show(win, "Uninstall " + b.Label + "?\n\nYou can reinstall it from the Microsoft Store.", "Preinstalled apps",
                                     MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
                 btn.IsEnabled = false; btn.Content = "…";
                 bool ok = await Task.Run(() => Bloatware.Remove(b));
-                Log(ok ? "  " + b.Label + " désinstallée" : "  " + b.Label + " : Windows a refusé la désinstallation", ok ? 1 : 2);
+                Log(ok ? "  " + b.Label + " uninstalled" : "  " + b.Label + ": Windows refused the uninstall", ok ? 1 : 2);
                 RefreshBloat();
             };
             list.Children.Add(row);
         }
     }
 
-    // ---------- Boost de tout le PC ----------
-    // Le boost du jeu est retiré puis remis par-dessus : chacun remet ainsi exactement ce qu'il a changé.
+    // ---------- Boost of the whole PC ----------
+    // The game boost is removed then reapplied on top: this way each restores exactly what it changed.
     void StartPcBoost() {
         if (pcBooster.Running) return;
         if (game != null) booster.Stop();
-        Log(string.Format("[{0:HH:mm}] Boost de tout le PC", DateTime.Now), 1);
+        Log(string.Format("[{0:HH:mm}] Boost of the whole PC", DateTime.Now), 1);
         pcBooster.Start(null, settings, Log);
         if (game != null) booster.Start(game, settings, Log);
         SetStatus();
-        TrayTip("PC boosté", "Windows est réglé pour la performance. Coupe l'interrupteur pour tout remettre comme avant.");
+        TrayTip("PC boosted", "Windows is tuned for performance. Turn off the switch to restore everything.");
     }
 
     void StopPcBoost() {
         if (!pcBooster.Running) return;
         if (game != null) booster.Stop();
         pcBooster.Stop();
-        Log(string.Format("[{0:HH:mm}] Boost du PC coupé : réglages remis comme avant.", DateTime.Now), 0);
+        Log(string.Format("[{0:HH:mm}] PC boost turned off: settings restored.", DateTime.Now), 0);
         if (game != null) booster.Start(game, settings, Log);
         SetStatus();
     }
 
-    // ---------- Démarrage de Windows ----------
+    // ---------- Windows startup ----------
     async void RefreshStartup() {
         var list = F<StackPanel>("StartupList"); list.Children.Clear();
-        Tb("StartupSummary").Text = "Lecture des applis de démarrage…";
+        Tb("StartupSummary").Text = "Reading startup apps…";
         var items = await Task.Run(() => StartupApps.List());
-        Action summary = () => Tb("StartupSummary").Text = items.Count == 0 ? "Aucune appli ne se lance avec Windows."
-            : string.Format("{0} applis sur {1} se lancent avec Windows.", items.Count(i => i.Enabled), items.Count);
+        Action summary = () => Tb("StartupSummary").Text = items.Count == 0 ? "No apps launch with Windows."
+            : string.Format("{0} of {1} apps launch with Windows.", items.Count(i => i.Enabled), items.Count);
         summary();
         foreach (var it in items) {
             var item = it;
-            var note = item.Where + (item.CanChange ? "" : " : demande les droits administrateur");
+            var note = item.Where + (item.CanChange ? "" : ": needs administrator rights");
             var cb = new CheckBox {
                 Style = (Style)win.FindResource("Toggle"), IsChecked = item.Enabled, IsEnabled = item.CanChange, Margin = new Thickness(0, 0, 0, 16),
                 Content = new StackPanel { Children = {
@@ -881,7 +881,7 @@ public class MainUi {
             RoutedEventHandler h = (s, e) => {
                 bool on = cb.IsChecked == true;
                 if (!StartupApps.Set(item, on)) { cb.IsChecked = item.Enabled; return; }
-                Log("  Démarrage de Windows : " + item.Display + (on ? " réactivé" : " coupé"), on ? 0 : 1);
+                Log("  Windows startup: " + item.Display + (on ? " turned back on" : " turned off"), on ? 0 : 1);
                 summary();
             };
             cb.Checked += h; cb.Unchecked += h;
@@ -889,15 +889,15 @@ public class MainUi {
         }
     }
 
-    // ---------- Réseau ----------
+    // ---------- Network ----------
     async void RunAnalysis(bool toLog) {
         if (analyzing) return;
         analyzing = true;
-        F<Button>("BtnAnalyze").IsEnabled = false; Tb("NetBusy").Text = "Analyse en cours, une dizaine de secondes…";
+        F<Button>("BtnAnalyze").IsEnabled = false; Tb("NetBusy").Text = "Analyzing, about ten seconds…";
         string target = settings.PingTarget;
         NetResult r = await Task.Run(() => Net.Analyze(target));
-        Tb("NetSignal").Text = r.Wifi ? "Wi-Fi " + r.Signal + " %" : "Câble";
-        Tb("NetBand").Text = r.Wifi ? r.Band + ", canal " + r.Channel + (r.Neighbours > 0 ? ", " + r.Neighbours + " réseaux voisins dessus" : "") : "Ethernet : la connexion la plus stable";
+        Tb("NetSignal").Text = r.Wifi ? "Wi-Fi " + r.Signal + " %" : "Cable";
+        Tb("NetBand").Text = r.Wifi ? r.Band + ", channel " + r.Channel + (r.Neighbours > 0 ? ", " + r.Neighbours + " neighbouring networks on it" : "") : "Ethernet: the most stable connection";
         Tb("NetBox").Text = r.Box != null && r.Box.Has ? r.Box.Avg + " ms" : "–";
         Tb("NetInternet").Text = r.Internet.Has ? r.Internet.Avg + " ms" : "–";
         Tb("NetJitter").Text = r.Internet.Has ? r.Internet.Jitter + " ms" : "–";
@@ -905,10 +905,10 @@ public class MainUi {
         Tb("NetDown").Text = r.Mbps.ToString("0.#", Sys.Fr) + " Mbit/s";
 
         var adv = F<StackPanel>("NetAdvice"); adv.Children.Clear();
-        if (r.Advice.Count == 0) adv.Children.Add(AdviceRow("Rien à corriger : ta connexion est propre.", true));
+        if (r.Advice.Count == 0) adv.Children.Add(AdviceRow("Nothing to fix: your connection is clean.", true));
         foreach (string a in r.Advice) adv.Children.Add(AdviceRow(a, false));
         if (toLog) foreach (var l in r.Lines) Log(l.Key, l.Value);
-        Tb("NetBusy").Text = "Dernière analyse à " + DateTime.Now.ToString("HH:mm");
+        Tb("NetBusy").Text = "Last analysis at " + DateTime.Now.ToString("HH:mm");
         F<Button>("BtnAnalyze").IsEnabled = true;
         analyzing = false;
     }
@@ -921,7 +921,7 @@ public class MainUi {
         return row;
     }
 
-    // ---------- Historique ----------
+    // ---------- History ----------
     void RefreshHistory() {
         var all = History.Load();
         bool any = all.Count > 0;
@@ -933,12 +933,12 @@ public class MainUi {
             Game = g.Key, Count = g.Count(), Minutes = g.Sum(s => s.Minutes),
             Ping = g.Where(s => s.Ping >= 0).Select(s => (double)s.Ping).DefaultIfEmpty(-1).Average(), Last = g.Max(s => s.Start)
         }).OrderByDescending(t => t.Minutes);
-        var rows = new List<string[]> { new[] { "Jeu", "Parties", "Temps de jeu", "Ping moyen", "Dernière partie" } };
+        var rows = new List<string[]> { new[] { "Game", "Sessions", "Play time", "Average ping", "Last session" } };
         rows.AddRange(totals.Select(t => new[] { Games.Pretty(t.Game), t.Count.ToString(), Duration(t.Minutes),
             t.Ping >= 0 ? Math.Round(t.Ping) + " ms" : "–", t.Last.ToString("d MMM, HH:mm", Sys.Fr) }));
         FillTable(F<Grid>("HistoryTotals"), rows);
 
-        var recent = new List<string[]> { new[] { "Jeu", "Début", "Durée", "Ping moyen", "Ping max", "Perte" } };
+        var recent = new List<string[]> { new[] { "Game", "Start", "Duration", "Average ping", "Max ping", "Loss" } };
         recent.AddRange(all.OrderByDescending(s => s.Start).Take(20).Select(s => new[] { Games.Pretty(s.Game), s.Start.ToString("d MMM, HH:mm", Sys.Fr),
             Duration(s.Minutes), s.Ping >= 0 ? s.Ping + " ms" : "–", s.PingMax >= 0 ? s.PingMax + " ms" : "–", s.Loss >= 0 ? s.Loss + " %" : "–" }));
         FillTable(F<Grid>("HistoryRecent"), recent);
@@ -964,7 +964,7 @@ public class MainUi {
         }
     }
 
-    // ---------- Réglages ----------
+    // ---------- Settings ----------
     void WireSettings() {
         var map = new Dictionary<string, string> { { "AutoToggle", "Auto" }, { "OptPriority", "Priority" }, { "OptPlan", "Plan" },
             { "OptCoreParking", "CoreParking" }, { "OptGameMode", "GameMode" }, { "OptUpdates", "Updates" }, { "OptIndexing", "Indexing" },
@@ -1003,7 +1003,7 @@ public class MainUi {
 
         RefreshSlow();
         F<Button>("BtnAddSlow").Click += (s, e) => {
-            var dlg = new OpenFileDialog { Filter = "Applis (*.exe)|*.exe", Title = "Choisis le fichier .exe de l'appli à ralentir pendant tes parties" };
+            var dlg = new OpenFileDialog { Filter = "Apps (*.exe)|*.exe", Title = "Choose the .exe file of the app to slow down during your sessions" };
             if (dlg.ShowDialog(win) != true) return;
             string name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName);
             if (!settings.SlowApps.Contains(name, StringComparer.OrdinalIgnoreCase)) { settings.SlowApps.Add(name); settings.Save(); RefreshSlow(); }
@@ -1015,7 +1015,7 @@ public class MainUi {
         F<Button>("BtnResetSlow").Click += (s, e) => { settings.SlowApps = new List<string>(Settings.DefaultSlowApps); settings.Save(); RefreshSlow(); };
 
         var startup = F<CheckBox>("OptStartup");
-        if (!capture && Sys.RegValue(Registry.CurrentUser, RunKey, "GameBoost") != null)   // ancien nom : on garde le lancement avec Windows, avec le nouveau .exe
+        if (!capture && Sys.RegValue(Registry.CurrentUser, RunKey, "GameBoost") != null)   // old name: keep launch-with-Windows, with the new .exe
             using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) { k.DeleteValue("GameBoost", false); k.SetValue("BrainUp", "\"" + Sys.ExePath + "\" --tray"); }
         startup.IsChecked = Sys.RegValue(Registry.CurrentUser, RunKey, "BrainUp") != null;
         RoutedEventHandler sh = (s, e) => {
@@ -1028,7 +1028,7 @@ public class MainUi {
 
         RefreshGames();
         F<Button>("BtnAddGame").Click += (s, e) => {
-            var dlg = new OpenFileDialog { Filter = "Jeux (*.exe)|*.exe", Title = "Choisis le fichier .exe de ton jeu" };
+            var dlg = new OpenFileDialog { Filter = "Games (*.exe)|*.exe", Title = "Choose the .exe file of your game" };
             if (dlg.ShowDialog(win) != true) return;
             string name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName);
             if (!settings.Games.Contains(name, StringComparer.OrdinalIgnoreCase)) { settings.Games.Add(name); settings.Save(); RefreshGames(); }
@@ -1038,15 +1038,15 @@ public class MainUi {
             if (sel != null) { settings.Games.Remove(sel); settings.Save(); RefreshGames(); }
         };
 
-        Tb("AdminInfo").Text = Sys.IsAdmin ? "BrainUp a les droits administrateur : toutes les options sont actives."
-                                           : "Sans droits administrateur, BrainUp ne peut pas mettre Windows Update et l'indexation en pause, ni vider la mémoire en attente. Le reste marche normalement.";
+        Tb("AdminInfo").Text = Sys.IsAdmin ? "BrainUp has administrator rights: all options are active."
+                                           : "Without administrator rights, BrainUp can't pause Windows Update and indexing, or clear standby memory. Everything else works normally.";
         F<Button>("BtnAdmin").Visibility = Sys.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
         F<Button>("BtnAdmin").Click += (s, e) => {
             try {
                 App.ReleaseInstance();
                 Process.Start(new ProcessStartInfo(Sys.ExePath, "--relaunch") { UseShellExecute = true, Verb = "runas" });
                 Quit();
-            } catch (Win32Exception) { }   // l'utilisateur a refusé la demande de Windows
+            } catch (Win32Exception) { }   // the user declined the Windows prompt
         };
     }
 
@@ -1060,12 +1060,12 @@ public class MainUi {
         foreach (string g in settings.Games) lb.Items.Add(g);
     }
 
-    // ---------- Icône près de l'horloge ----------
+    // ---------- Tray icon ----------
     void SetupTray() {
         tray = new WinForms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Sys.ExePath), Text = "BrainUp", Visible = true };
         var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("Ouvrir BrainUp", null, (s, e) => ShowWindow());
-        menu.Items.Add("Quitter", null, (s, e) => Quit());
+        menu.Items.Add("Open BrainUp", null, (s, e) => ShowWindow());
+        menu.Items.Add("Quit", null, (s, e) => Quit());
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (s, e) => ShowWindow();
     }
@@ -1074,7 +1074,7 @@ public class MainUi {
         if (tray != null && settings.Notify) tray.ShowBalloonTip(4000, title, text, WinForms.ToolTipIcon.None);
     }
 
-    // Rouvrir l'app (double-clic sur le .exe, icône près de l'horloge) rejoue le cerveau, comme au lancement.
+    // Reopening the app (double-click the .exe, tray icon) replays the brain, like at launch.
     public void ShowWindow() {
         if (!win.IsVisible && !Splash.Busy && !capture) { Splash.Start(); Splash.ThenShow(Reveal); }
         else Reveal();
@@ -1091,7 +1091,7 @@ public class MainUi {
     void OnClosing(object sender, CancelEventArgs e) {
         if (quitting || capture) return;
         e.Cancel = true; win.Hide();
-        if (!trayHinted) { trayHinted = true; TrayTip("BrainUp tourne toujours", "Il reste près de l'horloge pour booster tes jeux. Clic droit sur son icône pour le quitter."); }
+        if (!trayHinted) { trayHinted = true; TrayTip("BrainUp is still running", "It stays near the clock to boost your games. Right-click its icon to quit."); }
     }
 
     public void Quit() {
@@ -1099,11 +1099,11 @@ public class MainUi {
         if (game != null) EndGame();
         booster.Stop(); pcBooster.Stop();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
-        App.ReleaseInstance();   // une nouvelle version qui attend peut démarrer tout de suite
+        App.ReleaseInstance();   // a newer version that's waiting can start right away
         Application.Current.Shutdown();
     }
 
-    // ---------- Captures d'écran pour vérifier l'interface (--capture dossier) ----------
+    // ---------- Screenshots to check the UI (--capture folder) ----------
     async void CaptureFlow() {
         win.ShowActivated = false; win.ShowInTaskbar = false; win.WindowStartupLocation = WindowStartupLocation.Manual;
         win.Left = -20000; win.Top = 0; win.Width = 1180; win.Height = 1020;
@@ -1114,17 +1114,17 @@ public class MainUi {
             F<RadioButton>("Nav" + page).IsChecked = true;
             await Task.Delay(page == "Windows" ? 7000 : 1500); Snap(page);
         }
-        for (int i = 1; i <= 3; i++) {   // la suite de la page Réglages
+        for (int i = 1; i <= 3; i++) {   // the rest of the Settings page
             F<ScrollViewer>("PageSettings").ScrollToVerticalOffset(900 * i);
             await Task.Delay(500); Snap("Settings" + i);
         }
         F<RadioButton>("NavHome").IsChecked = true;
-        Log("[21:04] Jeu détecté : VALORANT-Win64-Shipping", 1);
-        Log("  Priorité CPU du jeu : haute", 1);
-        Log("  Applis de fond ralenties : brave, Spotify", 1);
-        Log("[21:31] Lag : pic à 186 ms (moyenne 38 ms)", 2);
-        ShowStatus(true, "Boost actif", "VALORANT", "En jeu depuis 21:04. Tout revient comme avant quand tu quittes le jeu.",
-                   new[] { "Jeu en priorité haute", "Performances élevées", "Mode jeu", "Applis de fond en retrait" });
+        Log("[21:04] Game detected: VALORANT-Win64-Shipping", 1);
+        Log("  Game CPU priority: high", 1);
+        Log("  Background apps slowed down: brave, Spotify", 1);
+        Log("[21:31] Lag: spike at 186 ms (average 38 ms)", 2);
+        ShowStatus(true, "Boost on", "VALORANT", "Playing since 21:04. Everything is restored when you quit the game.",
+                   new[] { "Game at high priority", "High performance", "Game Mode", "Background apps held back" });
         await Task.Delay(500); Snap("HomeGame");
         Application.Current.Shutdown();
     }
@@ -1144,32 +1144,32 @@ static class SelfTest {
         Action<bool, string> check = (c, m) => { if (!c) fails.Add(m); };
         var none = new List<string>();
         check(Games.IsGame("cs2", null, none), "cs2");
-        check(Games.IsGame("foo", @"D:\SteamLibrary\steamapps\common\Elden Ring\eldenring.exe", none), "chemin Steam");
+        check(Games.IsGame("foo", @"D:\SteamLibrary\steamapps\common\Elden Ring\eldenring.exe", none), "Steam path");
         check(!Games.IsGame("chrome", @"C:\Program Files\Google\Chrome\chrome.exe", none), "chrome");
         check(!Games.IsGame("EpicGamesLauncher", @"C:\Program Files\Epic Games\Launcher\EpicGamesLauncher.exe", none), "launcher");
-        check(Games.IsGame("MonJeu", @"E:\Jeux\MonJeu.exe", new List<string> { "monjeu" }), "jeu ajouté");
+        check(Games.IsGame("MyGame", @"E:\Games\MyGame.exe", new List<string> { "mygame" }), "added game");
         check(Games.Pretty("VALORANT-Win64-Shipping") == "VALORANT" && Games.Pretty("FortniteClient-Win64-Shipping") == "Fortnite" && Games.Pretty("cs2") == "cs2", "Pretty");
         int sig, ch; string band;
         check(Net.ReadWifi("    SSID                   : Box\r\n    Bande                  : 2,4 GHz\r\n    Canal                  : 6\r\n    Signal                 : 58%\r\n", out sig, out band, out ch)
               && sig == 58 && band == "2,4 GHz" && ch == 6, "ReadWifi");
-        check(!Net.ReadWifi("Aucune interface sans fil", out sig, out band, out ch), "ReadWifi sans Wi-Fi");
+        check(!Net.ReadWifi("Aucune interface sans fil", out sig, out band, out ch), "ReadWifi no Wi-Fi");
         check(Net.Neighbours("    Canal : 6\r\n    Canal : 11\r\n    Canal : 6\r\n    Channel : 6\r\n", 6) == 2, "Neighbours");
         var p = PingStats.Of(new[] { 10, 20, -1, 30 });
         check(p.Avg == 20 && p.Max == 30 && p.Loss == 25 && p.Jitter == 10, "PingStats");
-        check(PingStats.Of(new[] { -1, -1 }).Loss == 100 && !PingStats.Of(new[] { -1 }).Has, "PingStats perdu");
+        check(PingStats.Of(new[] { -1, -1 }).Loss == 100 && !PingStats.Of(new[] { -1 }).Has, "PingStats lost");
         string adv = Advisor.SelfCheck(); check(adv == null, "Advisor : " + adv);
         int tc;
         check(Temps.ParseAcpi("3032", out tc) && tc == 30, "ParseAcpi");
-        check(!Temps.ParseAcpi("0", out tc) && !Temps.ParseAcpi("", out tc), "ParseAcpi vide");
+        check(!Temps.ParseAcpi("0", out tc) && !Temps.ParseAcpi("", out tc), "ParseAcpi empty");
         check(Temps.ParseSmi("\r\n45\r\n", out tc) && tc == 45, "ParseSmi");
-        check(Temps.ParseSmi("46.77", out tc) && tc == 47, "ParseSmi décimal");
+        check(Temps.ParseSmi("46.77", out tc) && tc == 47, "ParseSmi decimal");
         check(!Temps.ParseSmi("N/A", out tc), "ParseSmi N/A");
-        Console.WriteLine(fails.Count == 0 ? "SelfTest OK" : "ÉCHEC : " + string.Join(", ", fails));
+        Console.WriteLine(fails.Count == 0 ? "SelfTest OK" : "FAIL: " + string.Join(", ", fails));
         return fails.Count == 0 ? 0 : 1;
     }
 
-    // Lance vraiment le boost sur ce processus, puis vérifie que tout est remis comme avant.
-    // Lance vraiment le boost du PC puis celui d'un jeu (ce processus), et vérifie que tout est remis comme avant.
+    // Actually runs the boost on this process, then checks everything is restored.
+    // Actually runs the PC boost then a game boost (this process), and checks everything is restored.
     public static int Boost() {
         Func<string> snap = () => {
             var m = new int[3]; Native.SystemParametersInfo(3, 0, m, 0);
@@ -1182,12 +1182,12 @@ static class SelfTest {
             const string mm = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
             object sr = Sys.RegValue(Registry.LocalMachine, mm, "SystemResponsiveness"), nt = Sys.RegValue(Registry.LocalMachine, mm, "NetworkThrottlingIndex"),
                    ps = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation");
-            return string.Format("plan={0} souris={1} rémanentes={2} anim={3}/{4} transparence={5} cœurs(actuel)={6} cœurs(perf)={7} profil={8}/{9}/{10}",
+            return string.Format("plan={0} mouse={1} stickykeys={2} anim={3}/{4} transparency={5} cores(current)={6} cores(perf)={7} profile={8}/{9}/{10}",
                 Sys.ActivePlan(), string.Join(",", m), st.dwFlags, anim, ai.iMinAnimate, tr, cores("SCHEME_CURRENT"), cores("SCHEME_MIN"),
                 sr == null ? "-" : sr.ToString(), nt == null ? "-" : nt.ToString(), ps == null ? "-" : ps.ToString());
         };
-        // --force : allume pour le test l'accélération de la souris et le raccourci des touches rémanentes (sans l'enregistrer),
-        // pour vérifier que BrainUp les coupe puis les remet ; tout est remis à l'état d'origine à la fin.
+        // --force: for the test, turns on mouse acceleration and the Sticky Keys shortcut (without saving them),
+        // to check that BrainUp turns them off then restores them; everything is returned to its original state at the end.
         bool force = Environment.GetCommandLineArgs().Contains("--force");
         var mouse0 = new int[3]; Native.SystemParametersInfo(3, 0, mouse0, 0);
         var sticky0 = new Native.ACCESSFLAGS { cbSize = 8 }; Native.SystemParametersInfo(0x3A, 8, ref sticky0, 0);
@@ -1196,22 +1196,22 @@ static class SelfTest {
             var f = new Native.ACCESSFLAGS { cbSize = 8, dwFlags = (sticky0.dwFlags | 4u) & ~1u }; Native.SystemParametersInfo(0x3B, 8, ref f, 0);
         }
         string before = snap();
-        Console.WriteLine("avant   : " + before);
+        Console.WriteLine("before  : " + before);
         var s = new Settings { MouseAccel = true, WinKey = false };
         var pc = new Booster(); var game = new Booster();
         pc.Start(null, s, (t, l) => Console.WriteLine("[PC]  " + t));
-        using (var me = Process.GetCurrentProcess()) game.Start(me, s, (t, l) => Console.WriteLine("[jeu] " + t));
-        Console.WriteLine("pendant : " + snap());
+        using (var me = Process.GetCurrentProcess()) game.Start(me, s, (t, l) => Console.WriteLine("[game] " + t));
+        Console.WriteLine("during  : " + snap());
         game.Stop(); pc.Stop();
         string after = snap();
-        Console.WriteLine("après   : " + after);
-        Console.WriteLine(after == before ? "Tout est remis comme avant." : "DIFFÉRENCE après le boost !");
+        Console.WriteLine("after   : " + after);
+        Console.WriteLine(after == before ? "Everything restored." : "DIFFERENCE after the boost!");
         if (force) { Native.SystemParametersInfo(4, 0, mouse0, 0); Native.SystemParametersInfo(0x3B, 8, ref sticky0, 0); }
         return after == before ? 0 : 1;
     }
 
-    // Vérifie l'Assistant IA : affiche le diagnostic et les recommandations, puis exécute pour de vrai
-    // la libération de la RAM (sans risque) et mesure le nettoyage. Avec --force, supprime vraiment les fichiers.
+    // Checks the AI Assistant: shows the diagnosis and recommendations, then actually runs
+    // the RAM freeing (safe) and measures the cleanup. With --force, really deletes the files.
     public static int IA() {
         bool force = Environment.GetCommandLineArgs().Contains("--force");
         var settings = Settings.Load();
@@ -1236,46 +1236,46 @@ static class SelfTest {
         var recos = Advisor.Plan(f);
         Console.WriteLine(Advisor.Headline(f.Note, recos));
         foreach (var r in recos)
-            Console.WriteLine(string.Format("  [{0,2}] {1}{2}", r.Priority, r.Title, r.Button != null ? "  -> " + r.Button : "  (conseil)"));
+            Console.WriteLine(string.Format("  [{0,2}] {1}{2}", r.Priority, r.Title, r.Button != null ? "  -> " + r.Button : "  (advice)"));
         Console.WriteLine();
 
-        Console.WriteLine("Température CPU : " + (cpu.Ok ? cpu.Celsius + " °C" : "– (" + cpu.Note + ")"));
-        if (!cpu.Ok && Lhm.Error != null) Console.WriteLine("  LHM : " + Lhm.Error);
-        Console.WriteLine("Température GPU : " + (gpu.Ok ? gpu.Celsius + " °C" : "– (" + gpu.Note + ")"));
+        Console.WriteLine("CPU temperature: " + (cpu.Ok ? cpu.Celsius + " °C" : "– (" + cpu.Note + ")"));
+        if (!cpu.Ok && Lhm.Error != null) Console.WriteLine("  LHM: " + Lhm.Error);
+        Console.WriteLine("GPU temperature: " + (gpu.Ok ? gpu.Celsius + " °C" : "– (" + gpu.Note + ")"));
         Console.WriteLine();
 
         long mb = Tools.FreeRam(-1);
         if (Sys.IsAdmin) Native.PurgeStandby();
-        Console.WriteLine("Action RAM : " + mb + " Mo libérés" + (Sys.IsAdmin ? " (+ mémoire en attente vidée)" : ""));
+        Console.WriteLine("RAM action: " + mb + " MB freed" + (Sys.IsAdmin ? " (+ standby memory cleared)" : ""));
 
         long junk = targets.Where(x => x.Default && x.Usable && x.Size > 0).Sum(x => x.Size);
         if (force) {
             long n = targets.Where(x => x.Default && x.Usable && x.Size > 0).Sum(x => x.Clean());
-            Console.WriteLine("Action Nettoyage : " + Sys.Size(n) + " supprimés");
+            Console.WriteLine("Cleanup action: " + Sys.Size(n) + " deleted");
         } else {
-            Console.WriteLine("Action Nettoyage : " + Sys.Size(junk) + " prêts à supprimer (ajoute --force pour supprimer vraiment)");
+            Console.WriteLine("Cleanup action: " + Sys.Size(junk) + " ready to delete (add --force to really delete)");
         }
         Console.WriteLine("iatest OK");
         return 0;
     }
 
-    // Teste le « DNS rapide » en vrai : montre l'état avant, bascule sur Cloudflare, puis restaure.
-    // Demande les droits administrateur. Affiche l'état netsh à chaque étape pour qu'on vérifie la réversibilité.
+    // Tests "Fast DNS" for real: shows the state before, switches to Cloudflare, then restores.
+    // Needs administrator rights. Shows the netsh state at each step so reversibility can be checked.
     public static int Dns() {
-        if (!Sys.IsAdmin) { Console.WriteLine("dnstest : lance en administrateur."); return 1; }
+        if (!Sys.IsAdmin) { Console.WriteLine("dnstest: run as administrator."); return 1; }
         Action<string> show = tag => {
             Console.WriteLine("---- " + tag + " ----");
             Console.WriteLine(Sys.Run(Sys.Netsh, "interface ipv4 show dnsservers").Trim());
         };
-        show("AVANT");
+        show("BEFORE");
         int on = FastDns.Set(true);
-        Console.WriteLine("\nFastDns.Set(true) : " + on + " carte(s) ; IsOn=" + FastDns.IsOn());
-        show("APRÈS ACTIVATION (attendu : 1.1.1.1 / 1.0.0.1)");
+        Console.WriteLine("\nFastDns.Set(true): " + on + " adapter(s); IsOn=" + FastDns.IsOn());
+        show("AFTER ENABLING (expected: 1.1.1.1 / 1.0.0.1)");
         int off = FastDns.Set(false);
-        Console.WriteLine("\nFastDns.Set(false) : " + off + " carte(s) ; IsOn=" + FastDns.IsOn());
-        show("APRÈS RESTAURATION (attendu : identique à AVANT)");
+        Console.WriteLine("\nFastDns.Set(false): " + off + " adapter(s); IsOn=" + FastDns.IsOn());
+        show("AFTER RESTORE (expected: identical to BEFORE)");
         bool ok = !FastDns.IsOn();
-        Console.WriteLine(ok ? "\ndnstest OK : DNS rapide activé puis restauré." : "\ndnstest : le DNS n'est pas revenu à l'état automatique !");
+        Console.WriteLine(ok ? "\ndnstest OK: fast DNS enabled then restored." : "\ndnstest: DNS did not return to the automatic state!");
         return ok ? 0 : 1;
     }
 

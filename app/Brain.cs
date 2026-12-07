@@ -1,8 +1,8 @@
-﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-// BrainUp : le cerveau en chiffres de l'écran de démarrage, le même que sur le site (index.html).
-// Le site le dessine en WebGL2 ; ici c'est le même calcul fait par le processeur :
-// le modèle 3D (NIH 3D, CC BY 4.0) est rendu dans une petite image (1 pixel = 1 caractère),
-// éclairé comme sur le site, puis chaque cellule devient un chiffre plus « chargé » quand la zone est claire.
+﻿// Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+// BrainUp: the digit-brain of the startup screen, the same as on the site (index.html).
+// The site draws it in WebGL2; here it's the same computation done by the processor:
+// the 3D model (NIH 3D, CC BY 4.0) is rendered into a small image (1 pixel = 1 character),
+// lit like on the site, then each cell becomes a "heavier" digit where the area is bright.
 using System;
 using System.IO;
 using System.Linq;
@@ -19,11 +19,11 @@ using System.Windows.Threading;
 namespace BrainUp {
 
 class BrainModel {
-    public float[] W;      // positions centrées, ~[-1, 1] (x, y, z)
-    public float[] N;      // normales
+    public float[] W;      // centered positions, ~[-1, 1] (x, y, z)
+    public float[] N;      // normals
     public int[] I;        // triangles
 
-    // Données : app\brain.bin.gz, le même fichier binaire que brain-data.js (voir tools\pack_brain.py), compressé.
+    // Data: app\brain.bin.gz, the same binary file as brain-data.js (see tools\pack_brain.py), compressed.
     public static BrainModel Load() {
         byte[] b;
         using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("brain.bin.gz"))
@@ -57,15 +57,15 @@ class BrainModel {
     }
 }
 
-// Calcule les images du cerveau en chiffres dans un tableau de pixels (BGRA).
+// Computes the digit-brain frames into a pixel buffer (BGRA).
 class BrainRenderer {
-    const string Digits = "1742359608";          // du chiffre le plus léger au plus chargé
+    const string Digits = "1742359608";          // from the lightest digit to the heaviest
     readonly BrainModel model;
     readonly int W, H, cw, ch, cols, rows;
-    readonly byte[][] atlas;                     // les 10 chiffres, blanc sur noir, à la taille d'une cellule
+    readonly byte[][] atlas;                     // the 10 digits, white on black, at cell size
     readonly float[] sx, sy, sz, sw, vx, vy, vz, nx, ny, nz;
     readonly float[] zbuf; readonly int[] tri; readonly float[] b1, b2;
-    readonly float[] scene;                      // couleur du cerveau par cellule (r, g, b), -1 : fond
+    readonly float[] scene;                      // brain color per cell (r, g, b), -1: background
     public readonly int[] Pixels;
     readonly float bgR, bgG, bgB;
     public double Rx = .15, Ry = 1.2;
@@ -118,7 +118,7 @@ class BrainRenderer {
     public static double[] Times = new double[4];
     public void Frame(double t, double reveal) {
         var clk = System.Diagnostics.Stopwatch.StartNew();
-        // passe 1 : le cerveau 3D, en petit (cols x rows), comme le premier rendu du site
+        // pass 1: the 3D brain, small (cols x rows), like the site's first render
         double aspect = (double)W / H, f = 1 / Math.Tan((aspect < 1 ? .9 : .55) / 2), near = .1, far = 20, nf = 1 / (near - far);
         double dist = aspect < 1 ? 5.2 : 4.4;
         double cx = Math.Cos(Rx), sxr = Math.Sin(Rx), cy = Math.Cos(Ry), syr = Math.Sin(Ry);
@@ -136,7 +136,7 @@ class BrainRenderer {
         Times[0] += clk.Elapsed.TotalMilliseconds; clk.Restart();
         for (int i = 0; i < zbuf.Length; i++) { zbuf[i] = float.MaxValue; tri[i] = -1; }
         int[] I = model.I;
-        // tri en parallèle : la plupart des triangles sont plus petits qu'une cellule et ne touchent aucun centre de cellule
+        // sort in parallel: most triangles are smaller than a cell and touch no cell center
         const int parts = 64; int nt = I.Length / 3;
         var cand = new System.Collections.Generic.List<int>[parts];
         System.Threading.Tasks.Parallel.For(0, parts, part => {
@@ -175,20 +175,20 @@ class BrainRenderer {
             }
         }
         Times[1] += clk.Elapsed.TotalMilliseconds; clk.Restart();
-        // éclairage de chaque cellule : le même shader que le site
+        // lighting of each cell: the same shader as the site
         double kx = -.5, ky = .8, kz = .6, kl = Math.Sqrt(kx * kx + ky * ky + kz * kz); kx /= kl; ky /= kl; kz /= kl;
         double fx = .7, fy = -.2, fz = .5, fl = Math.Sqrt(fx * fx + fy * fy + fz * fz); fx /= fl; fy /= fl; fz /= fl;
         System.Threading.Tasks.Parallel.For(0, tri.Length, o => {
             if (tri[o] < 0) { scene[o * 3] = -1; return; }
             int k = tri[o], a = I[k], b = I[k + 1], c = I[k + 2];
-            // interpolation corrigée de la perspective, comme sur la carte graphique
+            // perspective-correct interpolation, as on the graphics card
             double q1 = b1[o] / sw[b], q2 = b2[o] / sw[c], q0 = (1 - b1[o] - b2[o]) / sw[a], qs = q0 + q1 + q2; q0 /= qs; q1 /= qs; q2 /= qs;
             double Nx = q0 * nx[a] + q1 * nx[b] + q2 * nx[c], Ny = q0 * ny[a] + q1 * ny[b] + q2 * ny[c], Nz = q0 * nz[a] + q1 * nz[b] + q2 * nz[c];
             double nl = Math.Sqrt(Nx * Nx + Ny * Ny + Nz * Nz); if (nl == 0) nl = 1; Nx /= nl; Ny /= nl; Nz /= nl;
             double Vx = -(q0 * vx[a] + q1 * vx[b] + q2 * vx[c]), Vy = -(q0 * vy[a] + q1 * vy[b] + q2 * vy[c]), Vz = -(q0 * vz[a] + q1 * vz[b] + q2 * vz[c]);
             double vl = Math.Sqrt(Vx * Vx + Vy * Vy + Vz * Vz); Vx /= vl; Vy /= vl; Vz /= vl;
             double ndv = Nx * Vx + Ny * Vy + Nz * Vz;
-            if (ndv < 0) { Nx = -Nx; Ny = -Ny; Nz = -Nz; ndv = -ndv; }   // modèle double face
+            if (ndv < 0) { Nx = -Nx; Ny = -Ny; Nz = -Nz; ndv = -ndv; }   // double-sided model
             double nk = Nx * kx + Ny * ky + Nz * kz;
             double wrap = Math.Max((nk + .35) / 1.35, 0), fil = Math.Max(Nx * fx + Ny * fy + Nz * fz, 0), hemi = .5 + .5 * Ny;
             double rim = Math.Pow(1 - Math.Max(ndv, 0), 2.5);
@@ -199,33 +199,33 @@ class BrainRenderer {
             double cb = .80 * (wrap * .93 * .85 + fil * .70 * .25 + Mix(.12, .27, hemi));
             double sh = Math.Pow(1 - wrap, 3) * .06; cr += .9 * sh; cg += .45 * sh; cb += .3 * sh;
             cr += spec + rim * .35; cg += spec + rim * .72 * .35; cb += spec + rim * .4 * .35;
-            // influx nerveux : des fils dorés qui glissent sur la surface
+            // nerve impulses: golden threads sliding over the surface
             double wx = q0 * P[a * 3] + q1 * P[b * 3] + q2 * P[c * 3], wy = q0 * P[a * 3 + 1] + q1 * P[b * 3 + 1] + q2 * P[c * 3 + 1], wz = q0 * P[a * 3 + 2] + q1 * P[b * 3 + 2] + q2 * P[c * 3 + 2];
             double fn = Noise(wx * 3, wy * 3, wz * 3) * 22 + Noise(wx * 7, wy * 7, wz * 7) * 4;
             double wave = Smooth(.975, 1, Math.Sin(fn - t * 2.2)) * Smooth(.55, .75, Noise(wx * 1.5 + t * .08, wy * 1.5 + t * .08, wz * 1.5 + t * .08));
             cr += wave * .9; cg += .68 * wave * .9; cb += .28 * wave * .9;
-            // la texture du site est en 8 bits : couleurs bornées à [0, 1]
+            // the site's texture is 8-bit: colors clamped to [0, 1]
             scene[o * 3] = (float)Math.Min(1, cr * reveal); scene[o * 3 + 1] = (float)Math.Min(1, cg * reveal); scene[o * 3 + 2] = (float)Math.Min(1, cb * reveal);
         });
 
         Times[2] += clk.Elapsed.TotalMilliseconds; clk.Restart();
-        // passe 2 : l'écran en chiffres
+        // pass 2: the digit screen
         double tick = Math.Floor(t * 8);
         int bgPx = Pack(bgR, bgG, bgB);
         System.Threading.Tasks.Parallel.For(0, rows, gy => {
-            int top = Math.Max(0, H - (gy + 1) * ch), bottom = Math.Min(H, H - gy * ch);   // les lignes de pixels de cette rangée
+            int top = Math.Max(0, H - (gy + 1) * ch), bottom = Math.Min(H, H - gy * ch);   // the pixel rows of this row
             for (int i = top * W; i < bottom * W; i++) Pixels[i] = bgPx;
             for (int gx = 0; gx < cols; gx++) {
                 int o = gy * cols + gx; int idx; double r, g, bl;
-                if (scene[o * 3] < 0) {   // fond : quelques chiffres sombres qui changent lentement
+                if (scene[o * 3] < 0) {   // background: a few dark digits that change slowly
                     double h = H2(gx, gy, Math.Floor(t * .6 + H2(gx, gy, 1) * 9));
                     if (h > .2) continue;
                     idx = (int)Math.Floor(h / .2 * 10); r = .22; g = .17; bl = .12;
                 } else {
                     double sr = scene[o * 3], sg = scene[o * 3 + 1], sb = scene[o * 3 + 2];
-                    double L = Math.Pow(sr * .3 + sg * .59 + sb * .11, 2.4);   // contraste renforcé : les sillons ressortent
+                    double L = Math.Pow(sr * .3 + sg * .59 + sb * .11, 2.4);   // boosted contrast: the grooves stand out
                     idx = (int)Math.Floor(Math.Max(0, Math.Min(.999, L * 1.3)) * 10);
-                    if (H2(gx, gy, tick) > .88) idx = (int)((idx + 1 + Math.Floor(H2(gx, gy, tick + .5) * 3)) % 10);   // les chiffres « calculent »
+                    if (H2(gx, gy, tick) > .88) idx = (int)((idx + 1 + Math.Floor(H2(gx, gy, tick + .5) * 3)) % 10);   // the digits "compute"
                     double m = .3 + 1.1 * L; r = Math.Min(1, sr * m); g = Math.Min(1, sg * m); bl = Math.Min(1, sb * m);
                 }
                 Blit(gx, gy, Math.Min(9, Math.Max(0, idx)), r, g, bl);
@@ -234,7 +234,7 @@ class BrainRenderer {
         Times[3] += clk.Elapsed.TotalMilliseconds;
     }
 
-    // La cellule (gx, gy) part du bas de l'image, comme sur la carte graphique.
+    // Cell (gx, gy) starts from the bottom of the image, as on the graphics card.
     void Blit(int gx, int gy, int idx, double r, double g, double b) {
         byte[] mask = atlas[idx];
         int top = H - (gy + 1) * ch, left = gx * cw;
@@ -253,25 +253,25 @@ class BrainRenderer {
     }
 }
 
-// Écran de démarrage : le cerveau tourne pendant que l'app se prépare. Il a son propre fil d'exécution
-// pour rester fluide pendant que la fenêtre principale se charge.
+// Startup screen: the brain spins while the app gets ready. It has its own thread
+// to stay smooth while the main window loads.
 static class Splash {
     static readonly ManualResetEvent ready = new ManualResetEvent(false);
     static Dispatcher dispatcher; static Window window;
 
-    // Seulement pour les lancements de test (--solo) : ce que fait l'écran de démarrage.
-    static void Trace(string s) { if (Environment.GetCommandLineArgs().Contains("--solo")) try { File.AppendAllText(Path.Combine(App.DataDir, "erreurs.txt"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + Environment.NewLine); } catch { } }
+    // Only for test launches (--solo): what the startup screen does.
+    static void Trace(string s) { if (Environment.GetCommandLineArgs().Contains("--solo")) try { File.AppendAllText(Path.Combine(App.DataDir, "errors.txt"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + Environment.NewLine); } catch { } }
 
     public static bool Busy { get; private set; }
 
-    // Peut être relancé : à chaque fois que l'app est rouverte.
+    // Can be restarted: each time the app is reopened.
     public static void Start() {
         Busy = true; ready.Reset(); closed = false; dispatcher = null; window = null;
         var t = new Thread(() => {
             try { Run(); }
             catch (Exception e) {
-                ready.Set(); Busy = false;   // l'app s'ouvre quand même, sans écran de démarrage
-                try { File.AppendAllText(Path.Combine(App.DataDir, "erreurs.txt"), DateTime.Now + " écran de démarrage : " + e + Environment.NewLine); } catch { }
+                ready.Set(); Busy = false;   // the app opens anyway, without the startup screen
+                try { File.AppendAllText(Path.Combine(App.DataDir, "errors.txt"), DateTime.Now + " startup screen: " + e + Environment.NewLine); } catch { }
             }
         });
         t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start();
@@ -287,7 +287,7 @@ static class Splash {
         var img = new Image { Stretch = Stretch.Fill };
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 34) };
         title.Children.Add(new TextBlock { Text = "BrainUp", FontFamily = new FontFamily("Georgia"), FontSize = 34, Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xDD, 0xD0)), HorizontalAlignment = HorizontalAlignment.Center });
-        title.Children.Add(new TextBlock { Text = "Clique sur le cerveau pour entrer", FontFamily = new FontFamily("Segoe UI"), FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0x97, 0x89)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
+        title.Children.Add(new TextBlock { Text = "Click the brain to enter", FontFamily = new FontFamily("Segoe UI"), FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0x97, 0x89)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
         var shade = new Border { Height = 160, VerticalAlignment = VerticalAlignment.Bottom,
                                  Background = new LinearGradientBrush(Color.FromArgb(0, bg.R, bg.G, bg.B), Color.FromArgb(0xE6, bg.R, bg.G, bg.B), 90) };
         window.Content = new Grid { Children = { img, shade, title } };
@@ -308,35 +308,35 @@ static class Splash {
             bmp.WritePixels(new Int32Rect(0, 0, w, h), r.Pixels, w * 4, 0);
         };
         int frames = 0; frame += (s, e) => frames++;
-        Trace("affiché, " + w + "x" + h + " pixels");
-        // Le cerveau reste affiché jusqu'à ce qu'on clique dessus (ou Entrée, Espace, Échap).
+        Trace("shown, " + w + "x" + h + " pixels");
+        // The brain stays shown until you click it (or Enter, Space, Esc).
         window.Cursor = System.Windows.Input.Cursors.Hand;
         window.MouseLeftButtonUp += (s, e) => ready.Set();
         window.KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Enter || e.Key == System.Windows.Input.Key.Space || e.Key == System.Windows.Input.Key.Escape) ready.Set(); };
-        if (Environment.GetCommandLineArgs().Contains("--solo")) {   // lancement de test : clic simulé au bout de 3 s
-            var auto = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromSeconds(3) }; auto.Tick += (s, e) => { auto.Stop(); Trace("clic simulé"); ready.Set(); }; auto.Start();
+        if (Environment.GetCommandLineArgs().Contains("--solo")) {   // test launch: simulated click after 3 s
+            var auto = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromSeconds(3) }; auto.Tick += (s, e) => { auto.Stop(); Trace("simulated click"); ready.Set(); }; auto.Start();
         }
         CompositionTarget.Rendering += frame;
-        window.Closed += (s, e) => { Trace("fermé après " + frames + " images en " + clock.Elapsed.TotalSeconds.ToString("0.0") + " s"); closed = true; Busy = false; ready.Set(); CompositionTarget.Rendering -= frame; dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); };
+        window.Closed += (s, e) => { Trace("closed after " + frames + " frames in " + clock.Elapsed.TotalSeconds.ToString("0.0") + " s"); closed = true; Busy = false; ready.Set(); CompositionTarget.Rendering -= frame; dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); };
         Dispatcher.Run();
     }
 
-    // Montre la fenêtre principale une fois l'animation jouée, puis efface l'écran de démarrage en fondu.
+    // Shows the main window once the animation has played, then fades out the startup screen.
     public static async void ThenShow(Action show) {
         await System.Threading.Tasks.Task.Run(() => ready.WaitOne());
         show();
         var d = dispatcher; var main = SynchronizationContext.Current;
         if (d == null) return;
-        var op = d.BeginInvoke(new Action(() => {   // pas d'attente : la fenêtre principale continue
+        var op = d.BeginInvoke(new Action(() => {   // no wait: the main window continues
             if (closed) return;
             var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(350));
-            fade.Completed += (s, e) => { window.Close(); if (main != null) main.Post(_ => show(), null); };   // la fenêtre principale reprend la main
+            fade.Completed += (s, e) => { window.Close(); if (main != null) main.Post(_ => show(), null); };   // the main window takes over
             window.BeginAnimation(UIElement.OpacityProperty, fade);
         }));
     }
     static bool closed;
 
-    // Pour vérifier : lance l'écran de démarrage, l'enregistre en PNG au bout de 2,5 s, puis le ferme.
+    // For checking: launches the startup screen, saves it as PNG after 2.5 s, then closes it.
     public static int Test(string file) {
         Start();
         Thread.Sleep(2500);
@@ -347,13 +347,13 @@ static class Splash {
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp));
             using (var f = File.Create(file)) enc.Save(f);
         }));
-        ready.Set();   // comme un clic
+        ready.Set();   // like a click
         bool ok = true;
         dispatcher.Invoke(new Action(() => window.Close()));
         return ok ? 0 : 1;
     }
 
-    // Pour vérifier le rendu : une image du cerveau à l'instant t, enregistrée en PNG.
+    // To check the rendering: one brain frame at time t, saved as PNG.
     public static void Snapshot(string file, double t) {
         var bg = Color.FromRgb(0x13, 0x0F, 0x0C);
         var r = new BrainRenderer(BrainModel.Load(), 980, 620, 1, bg);
@@ -361,7 +361,7 @@ static class Splash {
         r.Ry += t * .18; r.Frame(t, Math.Min(1, t / 1.5));
         long ms = sw.ElapsedMilliseconds; sw.Restart();
         for (int i = 0; i < 20; i++) r.Frame(t + i * .016, 1);
-        Console.WriteLine("image : " + ms + " ms, puis " + sw.ElapsedMilliseconds / 20.0 + " ms en moyenne (" + string.Join(" / ", BrainRenderer.Times.Select(x => (x / 21).ToString("0.0"))) + ")");
+        Console.WriteLine("frame: " + ms + " ms, then " + sw.ElapsedMilliseconds / 20.0 + " ms on average (" + string.Join(" / ", BrainRenderer.Times.Select(x => (x / 21).ToString("0.0"))) + ")");
         var bmp = BitmapSource.Create(980, 620, 96, 96, PixelFormats.Bgr32, null, r.Pixels, 980 * 4);
         var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp));
         using (var f = File.Create(file)) enc.Save(f);

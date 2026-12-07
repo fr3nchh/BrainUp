@@ -1,42 +1,43 @@
-Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en haut.
-Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
+What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
+Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
-7 décembre 2026
-- Site : sur l'écran d'accueil, le cerveau est affiché beaucoup plus gros et bien centré — surtout sur téléphone, où il était trop petit et trop haut.
-- Site : page d'accueil comme dans l'app — le cerveau s'affiche seul en grand d'abord, et il faut cliquer (ou Entrée, ou molette) pour entrer dans le site. Le titre, le texte et le bouton de téléchargement n'apparaissent qu'ensuite ; le glissé qui fait tourner le cerveau reste possible.
-- Open source : BrainUp passe sous licence MIT. Le code, le site et le design sont désormais libres à utiliser, modifier et redistribuer (en gardant la mention de copyright et la licence). Le dépôt GitHub est public et le site est hébergé gratuitement sur GitHub Pages : https://fr3nchh.github.io/BrainUp/
-- Ajout d'un test « BrainUp.exe --dnstest » (administrateur) : active le DNS rapide puis le restaure, en montrant l'état réseau à chaque étape — a servi à vérifier que la configuration d'origine est bien remise.
-- Nettoyage : bouton « DNS rapide » (carte « Mémoire et réseau »). Bascule tes cartes réseau connectées sur Cloudflare (1.1.1.1) pour une résolution des noms plus rapide, et remet ta configuration d'avant d'un clic — même un DNS personnalisé (ex. Quad9), pas seulement l'automatique. Administrateur.
-- Boost : nouveau profil « jeu » de Windows (priorité à l'appli au premier plan, réseau non bridé pour les jeux). Actif par défaut pendant une partie, remis comme avant à la fin. Administrateur. Réglable dans Réglages.
-- Boost : algorithme de Nagle coupé sur ta connexion : les petits paquets partent sans être regroupés, le ping est plus réactif dans les jeux en ligne. Actif par défaut, remis comme avant à la fin. Administrateur. Réglable dans Réglages.
-- Nettoyage : nouvelle carte « Espace disque ». Bouton « Veille prolongée » pour récupérer hiberfil.sys (souvent plusieurs Go) si tu ne t'en sers jamais. Réversible. Administrateur.
-- Nettoyage : bouton « Stockage réservé » pour rendre les ≈ 7 Go que Windows garde pour ses mises à jour. Réversible, effet au prochain nettoyage de Windows. Administrateur.
-- Corrigé : l'obfuscation de l'exe échouait depuis l'ajout de LibreHardwareMonitor (dépendance introuvable). obfusquer.ps1 copie maintenant les DLL le temps de l'obfuscation ; BrainUp.exe est de nouveau obfusqué.
-- Assistant IA : alerte « ton PC chauffe » en priorité dès que le processeur ou la carte graphique dépasse 85 °C, avec quoi vérifier (ventilateurs, aérations, applis lourdes).
-- Température du processeur : lue avec LibreHardwareMonitor (embarqué dans l'exe, rien à installer). Demande les droits administrateur (lance BrainUp en administrateur) ; sinon, c'est indiqué. Vérifié : 54 °C sur ce PC. L'exe est plus lourd (~5 Mo) à cause de cette bibliothèque.
-- Tableau de bord : nouvelle carte « Températures » (processeur et carte graphique), mise à jour toutes les 15 s. Le GPU vient de nvidia-smi (pilotes NVIDIA) ; le CPU de LibreHardwareMonitor (ou, à défaut, de la zone thermique de Windows). Aucune installation requise.
-- Assistant IA : le bouton « Nettoyer » demande maintenant une confirmation (quelle quantité va être supprimée) avant d'effacer, comme la page Nettoyage.
-- Ajout d'un test intégré « BrainUp.exe --iatest » : il affiche le diagnostic de l'Assistant IA, libère vraiment la RAM et mesure le nettoyage (avec --force, il supprime vraiment). Sert à vérifier les actions de l'IA sans ouvrir l'app.
-- Nouvel « Assistant IA » : une IA locale, gratuite et hors-ligne, faite uniquement pour l'optimisation. Elle analyse ton PC (note, mémoire, fichiers inutiles, démarrage, applis lourdes, pistage) et te dit quoi régler, dans l'ordre d'importance, avec l'action en un clic. Rien n'est envoyé sur Internet, aucune limite de requêtes.
-- Recompiler.bat lance maintenant l'obfuscation tout seul après la compilation : plus besoin d'y penser.
-- App protégée : BrainUp.exe est maintenant obfusqué (avec ConfuserEx) : chiffrement des textes/nombres, flux de contrôle brouillé, anti-débogage. Pas de renommage (l'app charge son interface par réflexion). Testé : il démarre et le cerveau s'affiche. obfusquer.ps1 le refait et ne garde la nouvelle version que si elle démarre encore.
-- Site protégé : le JavaScript de index.html est obfusqué (illisible) via obfusquer.ps1. La version lisible reste dans index.src.html (non publiée) : c'est le fichier à modifier, puis relancer obfusquer.ps1.
-- L'exe n'est pas obfusqué : le seul outil installable (Obfuscar sous .NET 10) casse l'app .NET Framework 4.8. Il reste protégé par la licence et par sa forme compilée.
-- Ajout d'une licence (LICENSE) « tous droits réservés » et d'un en-tête de copyright dans chaque fichier : copier ou réutiliser le code est désormais interdit.
-- Nouveau nom : GameBoost s'appelle maintenant BrainUp (l'app, le .exe et le site). Tes réglages, ton historique et le lancement avec Windows sont repris.
-- Le cerveau reste affiché à l'ouverture jusqu'à ce que tu cliques dessus (ou Entrée), puis le tableau de bord s'ouvre.
-- Le cerveau s'affiche aussi quand tu rouvres l'app déjà lancée (double-clic sur le .exe ou icône près de l'horloge).
-- Corrigé : en ouvrant une nouvelle version, l'ancienne encore ouverte (près de l'horloge) se montrait à sa place, sans le cerveau. Maintenant, la nouvelle version ferme l'ancienne proprement et prend sa place.
-- Ajout de Recompiler.bat : il montre les fichiers changés depuis le dernier .exe, puis le recompile.
-- Ajout de ce fichier.
+December 7, 2026
+- Everything in English: the whole app (interface, log/status messages, AI Assistant, self-test output), the website, the README and this changelog are now in English. Units shown as GB/MB. The app name stays BrainUp.
+- Site: on the landing screen, the brain is shown much bigger and well centered - especially on phones, where it was too small and too high.
+- Site: landing page like in the app - the brain shows alone and large first, and you have to click (or Enter, or the mouse wheel) to enter the site. The title, the text and the download button appear only afterwards; dragging to rotate the brain still works.
+- Open source: BrainUp moves to the MIT license. The code, the site and the design are now free to use, modify and redistribute (keeping the copyright notice and the license). The GitHub repository is public and the site is hosted for free on GitHub Pages: https://fr3nchh.github.io/BrainUp/
+- Added a "BrainUp.exe --dnstest" test (administrator): turns Fast DNS on then restores it, showing the network state at each step - used to check that the original configuration is properly put back.
+- Cleanup: "Fast DNS" button ("Memory and network" card). Switches your connected network adapters to Cloudflare (1.1.1.1) for faster name resolution, and puts your previous configuration back in one click - even a custom DNS (e.g. Quad9), not just automatic. Administrator.
+- Boost: new Windows "game" profile (priority to the foreground app, network not throttled for games). On by default during a game, put back as before at the end. Administrator. Adjustable in Settings.
+- Boost: Nagle's algorithm turned off on your connection: small packets go out without being grouped, the ping is more responsive in online games. On by default, put back as before at the end. Administrator. Adjustable in Settings.
+- Cleanup: new "Disk space" card. "Hibernation" button to reclaim hiberfil.sys (often several GB) if you never use it. Reversible. Administrator.
+- Cleanup: "Reserved storage" button to give back the ~7 GB Windows keeps for its updates. Reversible, takes effect at the next Windows cleanup. Administrator.
+- Fixed: obfuscation of the exe was failing since LibreHardwareMonitor was added (dependency not found). obfusquer.ps1 now copies the DLLs for the duration of obfuscation; BrainUp.exe is obfuscated again.
+- AI Assistant: "your PC is running hot" alert as a priority as soon as the processor or the graphics card goes above 85 °C, with what to check (fans, vents, heavy apps).
+- Processor temperature: read with LibreHardwareMonitor (embedded in the exe, nothing to install). Needs administrator rights (run BrainUp as administrator); otherwise, it is noted. Checked: 54 °C on this PC. The exe is heavier (~5 MB) because of this library.
+- Dashboard: new "Temperatures" card (processor and graphics card), updated every 15 s. The GPU comes from nvidia-smi (NVIDIA drivers); the CPU from LibreHardwareMonitor (or, failing that, from the Windows thermal zone). No installation required.
+- AI Assistant: the "Clean" button now asks for a confirmation (how much will be deleted) before erasing, like the Cleanup page.
+- Added a built-in "BrainUp.exe --iatest" test: it shows the AI Assistant's diagnosis, really frees the RAM and measures the cleanup (with --force, it really deletes). Used to check the AI's actions without opening the app.
+- New "AI Assistant": a local, free and offline AI, made only for optimization. It analyzes your PC (score, memory, junk files, startup, heavy apps, tracking) and tells you what to tune, in order of importance, with the one-click action. Nothing is sent to the Internet, no request limit.
+- Recompiler.bat now runs the obfuscation by itself after compilation: no need to think about it.
+- App protected: BrainUp.exe is now obfuscated (with ConfuserEx): encryption of text/numbers, scrambled control flow, anti-debugging. No renaming (the app loads its interface by reflection). Tested: it starts and the brain shows. obfusquer.ps1 redoes it and keeps the new version only if it still starts.
+- Site protected: the JavaScript in index.html is obfuscated (unreadable) via obfusquer.ps1. The readable version stays in index.src.html (not published): that is the file to edit, then re-run obfusquer.ps1.
+- The exe is not obfuscated: the only installable tool (Obfuscar on .NET 10) breaks the .NET Framework 4.8 app. It stays protected by the license and by its compiled form.
+- Added a license (LICENSE) "all rights reserved" and a copyright header in each file: copying or reusing the code is now forbidden.
+- New name: GameBoost is now called BrainUp (the app, the .exe and the site). Your settings, your history and the launch with Windows are carried over.
+- The brain stays shown at startup until you click it (or Enter), then the dashboard opens.
+- The brain also shows when you reopen the app while it is already running (double-click on the .exe or icon near the clock).
+- Fixed: when opening a new version, the old one still open (near the clock) showed itself in its place, without the brain. Now, the new version closes the old one cleanly and takes its place.
+- Added Recompiler.bat: it shows the files changed since the last .exe, then recompiles it.
+- Added this file.
 
-6 décembre 2026, soir
-- Écran de démarrage : le cerveau en chiffres du site tourne pendant 3 secondes à l'ouverture de l'app.
-- Mention de la licence du modèle 3D du cerveau en bas de Réglages.
+December 6, 2026, evening
+- Splash screen: the site's digit-brain rotates for 3 seconds when the app opens.
+- Mention of the 3D brain model's license at the bottom of Settings.
 
-6 décembre 2026, après-midi
-- Tableau de bord : note du PC sur 100, détail en 7 domaines, ton matériel, actions rapides, compteur du disque.
-- Nouvelles pages : Processus, Nettoyage (7 types de fichiers inutiles), Windows (confidentialité et applis préinstallées).
-- Corrigé : GameBoost ne conseille plus de fermer un processus de Windows ou ton jeu quand la RAM manque.
-- Interrupteur « Booster tout le PC », onglet Démarrage, beaucoup d'options dans Réglages.
-- Le site présente toutes ces nouveautés.
+December 6, 2026, afternoon
+- Dashboard: PC score out of 100, breakdown into 7 areas, your hardware, quick actions, disk gauge.
+- New pages: Processes, Cleanup (7 types of junk files), Windows (privacy and preinstalled apps).
+- Fixed: GameBoost no longer advises closing a Windows process or your game when RAM runs low.
+- "Boost the whole PC" switch, Startup tab, many options in Settings.
+- The site presents all these new features.

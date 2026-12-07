@@ -1,6 +1,6 @@
-// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-// Température du processeur via LibreHardwareMonitorLib (embarquée). Installe un pilote noyau :
-// demande les droits administrateur. Sans eux, ou si la lecture échoue, Temps.Cpu bascule sur un repli.
+// Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+// Processor temperature via LibreHardwareMonitorLib (embedded). Installs a kernel driver:
+// needs administrator rights. Without them, or if the read fails, Temps.Cpu switches to a fallback.
 using System;
 using LibreHardwareMonitor.Hardware;
 
@@ -17,10 +17,10 @@ static class Lhm {
     static Computer computer;
     static readonly UpdateVisitor visitor = new UpdateVisitor();
     static bool failed;
-    static readonly object gate = new object();   // LHM n'est pas thread-safe
-    public static string Error;   // pour le diagnostic (--iatest)
+    static readonly object gate = new object();   // LHM is not thread-safe
+    public static string Error;   // for diagnostics (--iatest)
 
-    // Température du processeur en °C. Faux si indisponible (pas d'admin, pilote refusé, capteur absent).
+    // Processor temperature in °C. False if unavailable (no admin, driver refused, no sensor).
     public static bool TryCpu(out int c) {
         c = 0;
         lock (gate) {
@@ -35,7 +35,7 @@ static class Lhm {
                     if (s.SensorType != SensorType.Temperature || !s.Value.HasValue) continue;
                     double v = s.Value.Value; any = true; if (v > max) max = v;
                     string n = s.Name ?? "";
-                    // Capteur « global » du CPU selon le fabricant : Intel = Package, AMD = Tctl/Tdie.
+                    // The CPU's "global" sensor by vendor: Intel = Package, AMD = Tctl/Tdie.
                     if (!hasBest && (n.IndexOf("Package", StringComparison.OrdinalIgnoreCase) >= 0
                                   || n.IndexOf("Tctl", StringComparison.OrdinalIgnoreCase) >= 0
                                   || n.IndexOf("Tdie", StringComparison.OrdinalIgnoreCase) >= 0)) { best = v; hasBest = true; }
@@ -43,7 +43,7 @@ static class Lhm {
             }
             double pick = hasBest ? best : max;
             if ((hasBest || any) && pick > 0 && pick < 125) { c = (int)Math.Round(pick); return true; }
-            Error = any ? "capteurs présents mais valeur hors plage" : "aucun capteur de température CPU (pilote noyau non chargé ?)";
+            Error = any ? "sensors present but value out of range" : "no CPU temperature sensor (kernel driver not loaded?)";
             return false;
         } catch (Exception ex) { failed = true; Error = ex.GetType().Name + ": " + ex.Message; Close(); return false; }
         }

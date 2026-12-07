@@ -1,5 +1,5 @@
-﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-// BrainUp : la note du PC, le matériel, le nettoyage complet, la confidentialité, les applis préinstallées et les processus.
+﻿// Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+// BrainUp: the PC score, the hardware, the full cleanup, privacy, preinstalled apps and processes.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -10,17 +10,17 @@ using Microsoft.Win32;
 
 namespace BrainUp {
 
-// ---------- Matériel ----------
+// ---------- Hardware ----------
 static class Hardware {
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
     public static TimeSpan Uptime { get { return TimeSpan.FromMilliseconds(GetTickCount64()); } }
 
     public static string Cpu() {
         var v = Sys.RegValue(Registry.LocalMachine, @"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") as string;
-        return v == null ? "Processeur inconnu" : System.Text.RegularExpressions.Regex.Replace(v, @"\(R\)|\(TM\)|\s+\d+-Core Processor|\s+CPU|\s+@.*", "").Trim();
+        return v == null ? "Unknown processor" : System.Text.RegularExpressions.Regex.Replace(v, @"\(R\)|\(TM\)|\s+\d+-Core Processor|\s+CPU|\s+@.*", "").Trim();
     }
 
-    // La carte graphique dédiée si elle existe (NVIDIA, AMD), sinon la première trouvée.
+    // The dedicated graphics card if there is one (NVIDIA, AMD), otherwise the first found.
     public static string Gpu() {
         var names = new List<string>();
         using (var cls = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}")) {
@@ -31,13 +31,13 @@ static class Hardware {
                 }
         }
         var real = names.Where(n => !n.StartsWith("Microsoft") && !n.Contains("Virtual") && !n.Contains("Parsec")).ToList();
-        return real.FirstOrDefault(n => System.Text.RegularExpressions.Regex.IsMatch(n, "NVIDIA|GeForce|Radeon|AMD|Arc")) ?? real.FirstOrDefault() ?? "Carte graphique inconnue";
+        return real.FirstOrDefault(n => System.Text.RegularExpressions.Regex.IsMatch(n, "NVIDIA|GeForce|Radeon|AMD|Arc")) ?? real.FirstOrDefault() ?? "Unknown graphics card";
     }
 
     public static string Board() {
         const string k = @"HARDWARE\DESCRIPTION\System\BIOS";
         string m = Sys.RegValue(Registry.LocalMachine, k, "BaseBoardManufacturer") as string, p = Sys.RegValue(Registry.LocalMachine, k, "BaseBoardProduct") as string;
-        if (string.IsNullOrWhiteSpace(p)) return "Carte mère inconnue";
+        if (string.IsNullOrWhiteSpace(p)) return "Unknown motherboard";
         return (string.IsNullOrWhiteSpace(m) || p.StartsWith(m.Split(' ')[0], StringComparison.OrdinalIgnoreCase) ? p : m.Split(' ')[0] + " " + p).Trim();
     }
 
@@ -48,12 +48,12 @@ static class Hardware {
         return (build >= 22000 ? "Windows 11" : "Windows 10") + (ver != null ? " " + ver : "");
     }
 
-    public static string Ram() { int p; long f, t; Sys.Ram(out p, out f, out t); return Math.Round(t / 1024.0) + " Go de RAM"; }
+    public static string Ram() { int p; long f, t; Sys.Ram(out p, out f, out t); return Math.Round(t / 1024.0) + " GB of RAM"; }
 }
 
-// ---------- Températures ----------
-// Sans pilote ni bibliothèque : GPU via nvidia-smi (fourni avec les pilotes NVIDIA),
-// CPU via la zone thermique ACPI (WMI). Cette dernière n'est pas toujours exposée sur PC fixe.
+// ---------- Temperatures ----------
+// Without a driver or library: GPU via nvidia-smi (ships with the NVIDIA drivers),
+// CPU via the ACPI thermal zone (WMI). The latter isn't always exposed on desktops.
 public struct TempReading { public string Label; public int Celsius; public bool Ok; public string Note; }
 
 static class Temps {
@@ -67,7 +67,7 @@ static class Temps {
         return null;
     }
 
-    // "3032" (dixièmes de kelvin) -> 30 °C. Rejette les valeurs aberrantes.
+    // "3032" (tenths of a kelvin) -> 30 °C. Rejects out-of-range values.
     public static bool ParseAcpi(string raw, out int c) {
         c = 0; int k10;
         if (!int.TryParse((raw ?? "").Trim(), out k10) || k10 <= 0) return false;
@@ -75,7 +75,7 @@ static class Temps {
         return c > 0 && c < 125;
     }
 
-    // Première ligne numérique de la sortie de nvidia-smi (qui peut être décimale, ex. "46.77").
+    // First numeric line of nvidia-smi's output (which may be decimal, e.g. "46.77").
     public static bool ParseSmi(string outp, out int c) {
         c = 0;
         foreach (var line in (outp ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
@@ -89,76 +89,76 @@ static class Temps {
 
     public static TempReading Cpu() {
         int c;
-        if (Lhm.TryCpu(out c)) return new TempReading { Label = "Processeur", Celsius = c, Ok = true };
-        // Repli : la zone thermique ACPI de Windows (sans pilote), pas toujours exposée.
+        if (Lhm.TryCpu(out c)) return new TempReading { Label = "Processor", Celsius = c, Ok = true };
+        // Fallback: Windows' ACPI thermal zone (no driver), not always exposed.
         string o = Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature\"");
-        if (ParseAcpi(o, out c)) return new TempReading { Label = "Processeur", Celsius = c, Ok = true };
-        return new TempReading { Label = "Processeur", Ok = false,
-            Note = Sys.IsAdmin ? "capteur non lisible sur ce PC" : "lance BrainUp en administrateur pour l'afficher" };
+        if (ParseAcpi(o, out c)) return new TempReading { Label = "Processor", Celsius = c, Ok = true };
+        return new TempReading { Label = "Processor", Ok = false,
+            Note = Sys.IsAdmin ? "sensor not readable on this PC" : "run BrainUp as administrator to show it" };
     }
 
     public static TempReading Gpu() {
         string smi = Smi();
-        if (smi == null) return new TempReading { Label = "Carte graphique", Ok = false, Note = "nvidia-smi introuvable (carte non NVIDIA ?)" };
+        if (smi == null) return new TempReading { Label = "Graphics card", Ok = false, Note = "nvidia-smi not found (non-NVIDIA card?)" };
         string o = Sys.Run(smi, "--query-gpu=temperature.gpu --format=csv,noheader,nounits");
         int c;
-        if (ParseSmi(o, out c)) return new TempReading { Label = "Carte graphique", Celsius = c, Ok = true };
-        return new TempReading { Label = "Carte graphique", Ok = false, Note = "lecture impossible" };
+        if (ParseSmi(o, out c)) return new TempReading { Label = "Graphics card", Celsius = c, Ok = true };
+        return new TempReading { Label = "Graphics card", Ok = false, Note = "can't read it" };
     }
 }
 
-// ---------- Note du PC ----------
+// ---------- PC score ----------
 public class ScorePart { public string Name, Hint; public int Value; }
 
 static class Score {
-    // Une note sur 100 par domaine. Le conseil (Hint) dit quoi faire si la note n'est pas pleine.
+    // A score out of 100 per area. The hint (Hint) says what to do if the score isn't full.
     public static List<ScorePart> Run(IList<int> pings, string target) {
         var l = new List<ScorePart>();
         Func<string, int, string, ScorePart> add = (n, v, h) => { var p = new ScorePart { Name = n, Value = Math.Max(0, Math.Min(100, v)), Hint = h }; l.Add(p); return p; };
 
-        // Jeux : les réglages Windows qui comptent pour les FPS
+        // Games: the Windows settings that count for FPS
         int g = 0; var gh = new List<string>();
-        if (!0.Equals(Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AutoGameModeEnabled"))) g += 25; else gh.Add("active le Mode jeu");
-        if (!1.Equals(Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "HistoricalCaptureEnabled"))) g += 25; else gh.Add("coupe l'enregistrement de la Game Bar");
-        if (!1.Equals(Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode"))) g += 25; else gh.Add("active la planification GPU");
+        if (!0.Equals(Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AutoGameModeEnabled"))) g += 25; else gh.Add("turn on Game Mode");
+        if (!1.Equals(Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "HistoricalCaptureEnabled"))) g += 25; else gh.Add("turn off Game Bar recording");
+        if (!1.Equals(Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode"))) g += 25; else gh.Add("turn on GPU scheduling");
         int[] hz = Native.RefreshRates();
-        if (hz[0] >= hz[1]) g += 25; else gh.Add(string.Format("passe ton écran à {0} Hz", hz[1]));
-        add("Jeux", g, string.Join(", ", gh));
+        if (hz[0] >= hz[1]) g += 25; else gh.Add(string.Format("set your display to {0} Hz", hz[1]));
+        add("Games", g, string.Join(", ", gh));
 
-        // Système : alimentation et redémarrage
+        // System: power and restart
         int s = 0; var sh = new List<string>(); int ac, dc;
-        if (Booster.ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out ac, out dc) && ac >= 100) s += 40; else sh.Add("allume le boost du PC");
+        if (Booster.ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out ac, out dc) && ac >= 100) s += 40; else sh.Add("turn on the PC boost");
         Native.POWER pw;
-        if (!(Native.GetSystemPowerStatus(out pw) && pw.ACLineStatus == 0 && pw.BatteryFlag != 128)) s += 30; else sh.Add("branche le chargeur");
-        if (Hardware.Uptime.TotalDays < 3) s += 30; else sh.Add(string.Format("redémarre ton PC (allumé depuis {0} jours)", (int)Hardware.Uptime.TotalDays));
-        add("Système", s, string.Join(", ", sh));
+        if (!(Native.GetSystemPowerStatus(out pw) && pw.ACLineStatus == 0 && pw.BatteryFlag != 128)) s += 30; else sh.Add("plug in the charger");
+        if (Hardware.Uptime.TotalDays < 3) s += 30; else sh.Add(string.Format("restart your PC (on for {0} days)", (int)Hardware.Uptime.TotalDays));
+        add("System", s, string.Join(", ", sh));
 
         int pct; long free, total; Sys.Ram(out pct, out free, out total);
-        add("Mémoire", (int)(pct * 2.5), "ferme des applis ou libère la RAM");
+        add("Memory", (int)(pct * 2.5), "close apps or free the RAM");
 
         var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
         int diskFree = d.TotalSize > 0 ? (int)(100 * d.AvailableFreeSpace / d.TotalSize) : 100;
-        add("Stockage", diskFree * 4, "fais de la place sur le disque " + d.Name.TrimEnd('\\', ':') + " (page Nettoyage)");
+        add("Storage", diskFree * 4, "make room on drive " + d.Name.TrimEnd('\\', ':') + " (Cleanup page)");
 
         int on = 0; try { on = StartupApps.List().Count(i => i.Enabled); } catch { }
-        add("Démarrage", 100 - 8 * Math.Max(0, on - 3), string.Format("coupe des applis au démarrage ({0} actives)", on));
+        add("Startup", 100 - 8 * Math.Max(0, on - 3), string.Format("turn off startup apps ({0} active)", on));
 
-        if (!pings.Any(p => p >= 0)) pings = Net.PingMany(target, 4);   // au lancement : pas encore de mesure
+        if (!pings.Any(p => p >= 0)) pings = Net.PingMany(target, 4);   // at launch: no measurement yet
         var st = PingStats.Of(pings);
-        if (st.Has) add("Réseau", 100 - Math.Max(0, (st.Avg - 30) / 2) - st.Loss * 5 - Math.Max(0, st.Jitter - 10), "lance l'analyse du réseau");
-        else add("Réseau", 0, "pas de connexion à Internet");
+        if (st.Has) add("Network", 100 - Math.Max(0, (st.Avg - 30) / 2) - st.Loss * 5 - Math.Max(0, st.Jitter - 10), "run the network analysis");
+        else add("Network", 0, "no connection to the internet");
 
         var pr = Privacy.All; int done = pr.Count(t => t.IsOn);
-        add("Confidentialité", 100 * done / pr.Count, "coupe le pistage dans la page Windows");
+        add("Privacy", 100 * done / pr.Count, "turn off tracking on the Windows page");
         return l;
     }
 }
 
-// ---------- Nettoyage ----------
+// ---------- Cleanup ----------
 public class CleanTarget {
     public string Name, Note; public bool Admin, Default; public long Size;
-    public Func<IEnumerable<string>> Roots;   // dossiers dont le contenu est supprimé
-    public string Pattern = "*";              // fichiers visés dans ces dossiers
+    public Func<IEnumerable<string>> Roots;   // folders whose contents are deleted
+    public string Pattern = "*";              // files targeted in those folders
     public bool Usable { get { return !Admin || Sys.IsAdmin; } }
 
     IEnumerable<string> Targets() {
@@ -170,7 +170,7 @@ public class CleanTarget {
 
     public long Measure() { long n = 0; foreach (var f in Targets()) { try { n += new FileInfo(f).Length; } catch { } } Size = n; return n; }
 
-    // Les fichiers ouverts (navigateur lancé, jeu en cours…) sont ignorés.
+    // Open files (browser running, game in progress…) are skipped.
     public long Clean() {
         long n = 0;
         foreach (var f in Targets().ToList()) { try { long len = new FileInfo(f).Length; File.Delete(f); n += len; } catch { } }
@@ -187,7 +187,7 @@ static class Cleaner {
     static readonly string Win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
     static readonly string ProgData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
-    // Les profils d'un navigateur Chromium (Default, Profile 1…) et leurs caches.
+    // The profiles of a Chromium browser (Default, Profile 1…) and their caches.
     static IEnumerable<string> Chromium(string userData) {
         string root = Path.Combine(Local, userData);
         if (!Directory.Exists(root)) yield break;
@@ -208,31 +208,31 @@ static class Cleaner {
 
     public static List<CleanTarget> All() {
         return new List<CleanTarget> {
-            new CleanTarget { Name = "Fichiers temporaires de ton compte", Note = "Ce que tes applis et leurs installations laissent derrière elles.", Default = true,
+            new CleanTarget { Name = "Your account's temporary files", Note = "What your apps and their installers leave behind.", Default = true,
                               Roots = () => new[] { Path.GetTempPath() } },
-            new CleanTarget { Name = "Fichiers temporaires de Windows", Note = "Le dossier Temp de Windows.", Default = true, Admin = true,
+            new CleanTarget { Name = "Windows temporary files", Note = "The Windows Temp folder.", Default = true, Admin = true,
                               Roots = () => new[] { Path.Combine(Win, "Temp") } },
-            new CleanTarget { Name = "Téléchargements de Windows Update", Note = "Les mises à jour déjà installées. Windows les retélécharge s'il en a besoin.", Default = true, Admin = true,
+            new CleanTarget { Name = "Windows Update downloads", Note = "Updates already installed. Windows re-downloads them if it needs them.", Default = true, Admin = true,
                               Roots = () => new[] { Path.Combine(Win, @"SoftwareDistribution\Download") } },
-            new CleanTarget { Name = "Rapports de plantage", Note = "Les rapports envoyés ou en attente quand une appli plante.", Default = true,
+            new CleanTarget { Name = "Crash reports", Note = "Reports sent or pending when an app crashes.", Default = true,
                               Roots = () => new[] { Path.Combine(Local, "CrashDumps"), Path.Combine(ProgData, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(ProgData, @"Microsoft\Windows\WER\ReportQueue") } },
-            new CleanTarget { Name = "Miniatures des images", Note = "Windows les recrée quand tu ouvres un dossier.", Default = true, Pattern = "thumbcache_*.db",
+            new CleanTarget { Name = "Image thumbnails", Note = "Windows recreates them when you open a folder.", Default = true, Pattern = "thumbcache_*.db",
                               Roots = () => new[] { Path.Combine(Local, @"Microsoft\Windows\Explorer") } },
-            new CleanTarget { Name = "Cache des navigateurs", Note = "Chrome, Edge, Brave, Opera et Firefox. Tu restes connecté à tes sites ; ferme le navigateur pour tout vider.", Default = true,
+            new CleanTarget { Name = "Browser caches", Note = "Chrome, Edge, Brave, Opera and Firefox. You stay signed in to your sites; close the browser to clear everything.", Default = true,
                               Roots = () => Chromium(@"Google\Chrome\User Data").Concat(Chromium(@"Microsoft\Edge\User Data"))
                                             .Concat(Chromium(@"BraveSoftware\Brave-Browser\User Data")).Concat(Firefox())
                                             .Concat(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Opera Software\Opera GX Stable\Cache"),
                                                             Path.Combine(Local, @"Opera Software\Opera GX Stable\Cache"), Path.Combine(Local, @"Opera Software\Opera Stable\Cache") }) },
-            new CleanTarget { Name = "Cache des shaders", Note = "DirectX, NVIDIA et AMD. Utile si un jeu saccade après une mise à jour du pilote, mais les jeux le reconstruisent : les premières minutes peuvent saccader.",
+            new CleanTarget { Name = "Shader cache", Note = "DirectX, NVIDIA and AMD. Useful if a game stutters after a driver update, but games rebuild it: the first few minutes may stutter.",
                               Roots = () => new[] { Path.Combine(Local, "D3DSCache"), Path.Combine(Local, @"NVIDIA\DXCache"), Path.Combine(Local, @"NVIDIA\GLCache"),
                                                     Path.Combine(Local, @"AMD\DxCache"), Path.Combine(Local, @"AMD\GLCache") } },
         };
     }
 }
 
-// ---------- Confidentialité ----------
+// ---------- Privacy ----------
 public class PrivacyTweak {
-    public string Name, Note, Path, Value; public RegistryKey Root; public int On; public object Off;   // Off null : la valeur est supprimée
+    public string Name, Note, Path, Value; public RegistryKey Root; public int On; public object Off;   // Off null: the value is deleted
     public bool Admin { get { return Root == Registry.LocalMachine; } }
     public bool IsOn { get { return On.Equals(Sys.RegValue(Root, Path, Value)); } }
     public bool Set(bool on) {
@@ -253,31 +253,31 @@ static class Privacy {
         return new PrivacyTweak { Name = name, Note = note, Root = root, Path = path, Value = value, On = on, Off = off };
     }
     public static readonly List<PrivacyTweak> All = new List<PrivacyTweak> {
-        T("Couper l'identifiant de publicité", "Les applis ne peuvent plus te suivre pour te montrer des pubs ciblées.", Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0, 1),
-        T("Plus de suggestions dans le menu Démarrer", "Les applis « recommandées » par Microsoft disparaissent.", Registry.CurrentUser, Cdm, "SubscribedContent-338388Enabled", 0, 1),
-        T("Plus d'astuces ni de pubs de Windows", "Les notifications « Tirez le meilleur parti de Windows ».", Registry.CurrentUser, Cdm, "SubscribedContent-338389Enabled", 0, 1),
-        T("Plus d'applis installées sans te demander", "Windows n'ajoute plus de jeux et d'applis sponsorisés tout seul.", Registry.CurrentUser, Cdm, "SilentInstalledAppsEnabled", 0, 1),
-        T("Couper les expériences personnalisées", "Microsoft n'utilise plus tes données de diagnostic pour ses suggestions.", Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0, 1),
-        T("Plus de résultats Bing dans la recherche", "La recherche du menu Démarrer cherche seulement sur ton PC. Après redémarrage.", Registry.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1, null),
-        T("Données de diagnostic au minimum", "Windows envoie seulement le strict nécessaire à Microsoft.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 1, null),
-        T("Couper l'historique d'activité", "Windows ne garde plus la liste de ce que tu fais.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0, null),
+        T("Turn off the advertising ID", "Apps can no longer track you to show you targeted ads.", Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0, 1),
+        T("No more suggestions in the Start menu", "The apps Microsoft 'recommends' go away.", Registry.CurrentUser, Cdm, "SubscribedContent-338388Enabled", 0, 1),
+        T("No more Windows tips or ads", "The 'Get the most out of Windows' notifications.", Registry.CurrentUser, Cdm, "SubscribedContent-338389Enabled", 0, 1),
+        T("No more apps installed without asking", "Windows no longer adds sponsored games and apps on its own.", Registry.CurrentUser, Cdm, "SilentInstalledAppsEnabled", 0, 1),
+        T("Turn off personalized experiences", "Microsoft no longer uses your diagnostic data for its suggestions.", Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0, 1),
+        T("No more Bing results in search", "Start menu search looks only on your PC. After a restart.", Registry.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1, null),
+        T("Diagnostic data at the minimum", "Windows sends only the bare minimum to Microsoft.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 1, null),
+        T("Turn off activity history", "Windows no longer keeps the list of what you do.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0, null),
     };
 }
 
-// ---------- Applis préinstallées (Microsoft Store) ----------
+// ---------- Preinstalled apps (Microsoft Store) ----------
 public class Bloat { public string Label, Note, Package; }
 
 static class Bloatware {
-    // Nom du paquet (début) -> nom affiché. Les applis Xbox ne sont pas dedans : elles servent aux jeux.
+    // Package name (prefix) -> display name. The Xbox apps aren't in here: they're used by games.
     static readonly string[,] Known = {
-        { "Microsoft.BingNews", "Actualités" }, { "Microsoft.BingWeather", "Météo" }, { "Microsoft.BingSearch", "Recherche Bing" },
-        { "Microsoft.GetHelp", "Obtenir de l'aide" }, { "Microsoft.Getstarted", "Astuces" }, { "Microsoft.MicrosoftSolitaireCollection", "Microsoft Solitaire Collection" },
-        { "Microsoft.WindowsFeedbackHub", "Hub de commentaires" }, { "Microsoft.People", "Contacts" }, { "Clipchamp.Clipchamp", "Clipchamp" },
+        { "Microsoft.BingNews", "News" }, { "Microsoft.BingWeather", "Weather" }, { "Microsoft.BingSearch", "Bing Search" },
+        { "Microsoft.GetHelp", "Get Help" }, { "Microsoft.Getstarted", "Tips" }, { "Microsoft.MicrosoftSolitaireCollection", "Microsoft Solitaire Collection" },
+        { "Microsoft.WindowsFeedbackHub", "Feedback Hub" }, { "Microsoft.People", "People" }, { "Clipchamp.Clipchamp", "Clipchamp" },
         { "Microsoft.MicrosoftOfficeHub", "Microsoft 365 (Office)" }, { "Microsoft.Todos", "Microsoft To Do" }, { "Microsoft.PowerAutomateDesktop", "Power Automate" },
-        { "Microsoft.WindowsMaps", "Cartes" }, { "Microsoft.ZuneVideo", "Films et TV" }, { "Microsoft.549981C3F5F10", "Cortana" },
-        { "MicrosoftCorporationII.QuickAssist", "Assistance rapide" }, { "Microsoft.Copilot", "Copilot" }, { "Microsoft.OutlookForWindows", "Outlook (nouveau)" },
-        { "MSTeams", "Microsoft Teams" }, { "MicrosoftTeams", "Microsoft Teams" }, { "Microsoft.SkypeApp", "Skype" }, { "Microsoft.MixedReality.Portal", "Portail de réalité mixte" },
-        { "Microsoft.Windows.DevHome", "Dev Home" }, { "Microsoft.YourPhone", "Lien avec le mobile" }, { "MicrosoftCorporationII.MicrosoftFamily", "Microsoft Family" },
+        { "Microsoft.WindowsMaps", "Maps" }, { "Microsoft.ZuneVideo", "Movies & TV" }, { "Microsoft.549981C3F5F10", "Cortana" },
+        { "MicrosoftCorporationII.QuickAssist", "Quick Assist" }, { "Microsoft.Copilot", "Copilot" }, { "Microsoft.OutlookForWindows", "Outlook (new)" },
+        { "MSTeams", "Microsoft Teams" }, { "MicrosoftTeams", "Microsoft Teams" }, { "Microsoft.SkypeApp", "Skype" }, { "Microsoft.MixedReality.Portal", "Mixed Reality Portal" },
+        { "Microsoft.Windows.DevHome", "Dev Home" }, { "Microsoft.YourPhone", "Phone Link" }, { "MicrosoftCorporationII.MicrosoftFamily", "Microsoft Family" },
         { "king.com.", "Candy Crush" },
     };
 
@@ -297,19 +297,19 @@ static class Bloatware {
         return r.OrderBy(b => b.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    // Pour ton compte seulement ; elle se réinstalle depuis le Microsoft Store.
+    // For your account only; it reinstalls from the Microsoft Store.
     public static bool Remove(Bloat b) {
-        if (!System.Text.RegularExpressions.Regex.IsMatch(b.Package, @"^[\w.\-~]+$")) return false;   // nom de paquet seulement, rien d'autre dans la commande
+        if (!System.Text.RegularExpressions.Regex.IsMatch(b.Package, @"^[\w.\-~]+$")) return false;   // package name only, nothing else in the command
         Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"Remove-AppxPackage -Package '" + b.Package + "'\"");
         return Sys.LastExit == 0;
     }
 }
 
-// ---------- Processus ----------
+// ---------- Processes ----------
 public class ProcGroup { public string Name, Display, Why; public int Count; public long Memory; public double Cpu; public bool Protected; public List<int> Ids = new List<int>(); }
 
 public class ProcWatch {
-    // Ces processus font tourner Windows : on ne propose pas de les fermer.
+    // These processes keep Windows running: we don't offer to close them.
     static readonly HashSet<string> System_ = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
         "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm", "explorer", "fontdrvhost",
         "Memory Compression", "sihost", "ctfmon", "audiodg", "spoolsv", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "RuntimeBroker",
@@ -330,7 +330,7 @@ public class ProcWatch {
                 string n = p.ProcessName;
                 ProcGroup g; if (!groups.TryGetValue(n, out g)) groups[n] = g = new ProcGroup { Name = n, Protected = System_.Contains(n), Why = System_.Contains(n) ? "Windows" : null };
                 g.Count++; g.Ids.Add(p.Id); g.Memory += p.PrivateMemorySize64;
-                if (p.SessionId == 0 && !g.Protected) { g.Protected = true; g.Why = "service en fond"; }
+                if (p.SessionId == 0 && !g.Protected) { g.Protected = true; g.Why = "background service"; }
                 try {
                     var t = p.TotalProcessorTime; seen[p.Id] = t; TimeSpan before;
                     if (lastTime != DateTime.MinValue && lastCpu.TryGetValue(p.Id, out before)) g.Cpu += 100 * (t - before).TotalMilliseconds / span;

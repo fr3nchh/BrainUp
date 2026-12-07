@@ -1,32 +1,32 @@
-// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-// BrainUp : l'assistant d'optimisation. Une IA locale, hors-ligne : elle lit l'état du PC
-// (déjà mesuré par le reste de l'app) et en déduit, dans l'ordre, quoi régler et pourquoi.
+// Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+// BrainUp: the optimization assistant. A local, offline AI: it reads the PC's state
+// (already measured by the rest of the app) and works out, in order, what to tune and why.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace BrainUp {
 
-// Les faits sur le PC, tels que l'app les a déjà mesurés. Rien ne sort d'ici.
+// The facts about the PC, as the app has already measured them. Nothing leaves here.
 public struct PcFacts {
-    public int Note;          // note du PC sur 100
-    public bool Boosting;     // le boost de tout le PC est-il actif ?
+    public int Note;          // PC score out of 100
+    public bool Boosting;     // is the whole-PC boost active?
     public bool Admin;
-    public long Junk;         // octets de fichiers inutiles sûrs à supprimer
-    public int RamUsed;       // % de RAM utilisée
-    public int PrivacyOff;    // réglages de pistage encore actifs
-    public int StartupOn;     // applis lancées au démarrage de Windows
-    public int HeavyProcs;    // applis qui mangent beaucoup de mémoire ou de CPU
-    public double UptimeDays; // depuis combien de temps le PC est allumé
-    public int CpuTemp, GpuTemp; // °C, 0 si inconnu
+    public long Junk;         // bytes of junk files safe to delete
+    public int RamUsed;       // % of RAM used
+    public int PrivacyOff;    // tracking settings still active
+    public int StartupOn;     // apps launched at Windows startup
+    public int HeavyProcs;    // apps eating a lot of memory or CPU
+    public double UptimeDays; // how long the PC has been on
+    public int CpuTemp, GpuTemp; // °C, 0 if unknown
 }
 
-// Une recommandation : quoi, pourquoi, et l'action d'un clic (Fix) si elle existe.
+// A recommendation: what, why, and the one-click action (Fix) if there is one.
 public class Reco {
-    public int Priority;              // plus c'est haut, plus c'est prioritaire
+    public int Priority;              // the higher, the more important
     public string Title, Why;
-    public string Button;             // texte du bouton, null = conseil seulement
-    public string Fix;                // action : "boost","ram","clean","privacy","go:Startup","go:Proc", null
+    public string Button;             // button text, null = advice only
+    public string Fix;                // action: "boost","ram","clean","privacy","go:Startup","go:Proc", null
 }
 
 static class Advisor {
@@ -38,78 +38,78 @@ static class Advisor {
             r.Add(new Reco { Priority = prio, Title = title, Why = why, Button = btn, Fix = fix });
 
         if (f.CpuTemp >= 85 || f.GpuTemp >= 85) {
-            string who = f.CpuTemp >= 85 && f.GpuTemp >= 85 ? string.Format("Ton PC chauffe (processeur {0} °C, carte graphique {1} °C)", f.CpuTemp, f.GpuTemp)
-                       : f.CpuTemp >= 85 ? "Le processeur chauffe (" + f.CpuTemp + " °C)"
-                       : "La carte graphique chauffe (" + f.GpuTemp + " °C)";
+            string who = f.CpuTemp >= 85 && f.GpuTemp >= 85 ? string.Format("Your PC is running hot (processor {0} °C, graphics card {1} °C)", f.CpuTemp, f.GpuTemp)
+                       : f.CpuTemp >= 85 ? "The processor is running hot (" + f.CpuTemp + " °C)"
+                       : "The graphics card is running hot (" + f.GpuTemp + " °C)";
             add(95, who,
-                "Au-dessus de 85 °C, le PC se bride tout seul pour se protéger (donc moins de performances) et s'use plus vite. Vérifie que les ventilateurs tournent et que les aérations ne sont pas bouchées par la poussière ; ferme les applis lourdes.",
+                "Above 85 °C, the PC throttles itself to stay safe (so less performance) and wears out faster. Check that the fans are spinning and the vents aren't clogged with dust; close heavy apps.",
                 null, null);
         }
 
         if (!f.Boosting)
-            add(90, "Active le boost de tout le PC",
-                "Windows reste réglé pour économiser l'énergie, pas pour la vitesse. Le boost met le processeur à pleine puissance et calme les tâches de fond : des performances plus stables, tout de suite.",
-                "Activer le boost", "boost");
+            add(90, "Turn on the whole-PC boost",
+                "Windows stays tuned to save energy, not for speed. The boost puts the processor at full power and calms background tasks: more stable performance, right away.",
+                "Turn on boost", "boost");
 
         if (f.RamUsed >= 80)
-            add(85, string.Format("La mémoire est presque pleine ({0} %)", f.RamUsed),
-                "Quand la RAM sature, Windows écrit sur le disque et tout ralentit. Je libère la mémoire que les applis gardent sans s'en servir.",
-                "Libérer la RAM", "ram");
+            add(85, string.Format("Memory is almost full ({0}%)", f.RamUsed),
+                "When the RAM maxes out, Windows writes to the disk and everything slows down. I free the memory apps hold on to without using it.",
+                "Free the RAM", "ram");
         else if (f.RamUsed >= 65)
-            add(45, string.Format("La mémoire se remplit ({0} %)", f.RamUsed),
-                "Encore de la marge, mais libérer la mémoire inutilisée évite les saccades quand tu lances un jeu.",
-                "Libérer la RAM", "ram");
+            add(45, string.Format("Memory is filling up ({0}%)", f.RamUsed),
+                "Still some headroom, but freeing unused memory avoids stutter when you launch a game.",
+                "Free the RAM", "ram");
 
         if (f.Junk >= 300 * MB)
-            add(50 + (int)Math.Min(40, f.Junk / (50 * MB)), "Récupère " + Sys.Size(f.Junk) + " d'espace",
-                "Des caches et fichiers temporaires que Windows et tes applis gardent pour rien. Les supprimer libère le disque et le rend plus réactif. Tes documents et tes jeux ne sont pas touchés.",
-                "Nettoyer", "clean");
+            add(50 + (int)Math.Min(40, f.Junk / (50 * MB)), "Reclaim " + Sys.Size(f.Junk) + " of space",
+                "Caches and temporary files that Windows and your apps keep for nothing. Deleting them frees the disk and makes it snappier. Your documents and your games are not touched.",
+                "Clean", "clean");
 
         if (f.StartupOn > 4)
-            add(55, f.StartupOn + " applis se lancent avec Windows",
-                "Chaque appli au démarrage ralentit l'allumage et occupe de la mémoire en fond toute la journée. Désactive celles dont tu n'as pas besoin dès le départ.",
-                "Voir le démarrage", "go:Startup");
+            add(55, f.StartupOn + " apps launch with Windows",
+                "Each startup app slows down the boot and takes memory in the background all day. Turn off the ones you don't need from the start.",
+                "See startup", "go:Startup");
 
         if (f.HeavyProcs > 0)
-            add(48, f.HeavyProcs + (f.HeavyProcs > 1 ? " applis lourdes sont ouvertes" : " appli lourde est ouverte"),
-                "Elles prennent beaucoup de mémoire ou de processeur. Ferme ou ralentis celles que tu n'utilises pas pour rendre la main à ton jeu.",
-                "Voir les processus", "go:Proc");
+            add(48, f.HeavyProcs + (f.HeavyProcs > 1 ? " heavy apps are open" : " heavy app is open"),
+                "They take a lot of memory or processor. Close or slow down the ones you aren't using to hand control back to your game.",
+                "See processes", "go:Proc");
 
         if (f.PrivacyOff > 0)
-            add(40, f.PrivacyOff + " réglages de pistage encore actifs",
-                "Windows envoie des données à Microsoft et affiche des pubs et des suggestions. Les couper protège ta vie privée et allège un peu le système.",
-                "Tout couper", "privacy");
+            add(40, f.PrivacyOff + " tracking settings still active",
+                "Windows sends data to Microsoft and shows ads and suggestions. Turning them off protects your privacy and lightens the system a little.",
+                "Turn all off", "privacy");
 
         if (f.UptimeDays >= 3)
-            add(35, "PC allumé depuis " + (int)f.UptimeDays + " jours",
-                "Un redémarrage vide la mémoire, termine les mises à jour en attente et remet Windows d'aplomb. C'est souvent le geste le plus efficace — fais-le quand tu peux.",
+            add(35, "PC on for " + (int)f.UptimeDays + " days",
+                "A restart clears the memory, finishes pending updates and sets Windows straight again. It's often the most effective move — do it when you can.",
                 null, null);
 
         return r.OrderByDescending(x => x.Priority).ToList();
     }
 
-    // La phrase d'accueil de l'assistant.
+    // The assistant's opening line.
     public static string Headline(int note, List<Reco> recos) {
         if (recos.Count == 0)
-            return string.Format("Rien à signaler : ton PC est déjà bien réglé ({0}/100). Reviens après avoir installé des jeux ou des applis.", note);
+            return string.Format("Nothing to report: your PC is already well tuned ({0}/100). Come back after installing games or apps.", note);
         int fixable = recos.Count(x => x.Fix != null && !x.Fix.StartsWith("go:"));
-        string lead = note >= 75 ? "Bon état" : note >= 55 ? "Ça peut mieux faire" : "Il y a du travail";
-        return string.Format("{0} ({1}/100). {2} point{3} à régler{4} — commence par « {5} ».",
+        string lead = note >= 75 ? "Good shape" : note >= 55 ? "Could be better" : "There's work to do";
+        return string.Format("{0} ({1}/100). {2} point{3} to fix{4} — start with \"{5}\".",
             lead, note, recos.Count, recos.Count > 1 ? "s" : "",
-            fixable > 0 ? ", dont " + fixable + " en un clic" : "", recos[0].Title);
+            fixable > 0 ? ", " + fixable + " of them one click away" : "", recos[0].Title);
     }
 
-    // Vérifie la logique : renvoie null si tout va bien, sinon le problème.
+    // Checks the logic: returns null if all is well, otherwise the problem.
     public static string SelfCheck() {
         var bad = Plan(new PcFacts { Note = 40, Boosting = false, Admin = true, Junk = GB, RamUsed = 90, PrivacyOff = 3, StartupOn = 8, HeavyProcs = 2, UptimeDays = 10 });
-        if (bad.Count == 0) return "aucune reco sur un PC en mauvais état";
-        for (int i = 1; i < bad.Count; i++) if (bad[i].Priority > bad[i - 1].Priority) return "recos mal triées";
-        if (bad[0].Fix != "boost") return "le boost devrait être la priorité";
-        if (!bad.Any(x => x.Fix == "ram")) return "la RAM pleine devrait ressortir";
+        if (bad.Count == 0) return "no reco on a PC in bad shape";
+        for (int i = 1; i < bad.Count; i++) if (bad[i].Priority > bad[i - 1].Priority) return "recos sorted wrong";
+        if (bad[0].Fix != "boost") return "boost should be the priority";
+        if (!bad.Any(x => x.Fix == "ram")) return "full RAM should show up";
         var good = Plan(new PcFacts { Note = 95, Boosting = true, Admin = true, Junk = 0, RamUsed = 30, PrivacyOff = 0, StartupOn = 2, HeavyProcs = 0, UptimeDays = 0, CpuTemp = 50, GpuTemp = 45 });
-        if (good.Count != 0) return "des recos sur un PC déjà réglé";
+        if (good.Count != 0) return "recos on an already-tuned PC";
         var hot = Plan(new PcFacts { Note = 95, Boosting = true, Admin = true, Junk = 0, RamUsed = 30, PrivacyOff = 0, StartupOn = 2, HeavyProcs = 0, UptimeDays = 0, CpuTemp = 92, GpuTemp = 40 });
-        if (hot.Count == 0 || hot[0].Priority < 95) return "l'alerte température ne ressort pas en premier";
+        if (hot.Count == 0 || hot[0].Priority < 95) return "the temperature alert doesn't come up first";
         return null;
     }
 }

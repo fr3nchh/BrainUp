@@ -1,6 +1,6 @@
-﻿// Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-// BrainUp : le moteur (détection des jeux, boost, réseau, bilan du PC, historique).
-// C# 5 : se compile avec le csc fourni avec Windows (voir build.ps1).
+﻿// Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+// BrainUp: the engine (game detection, boost, network, PC checkup, history).
+// C# 5: compiles with the csc that ships with Windows (see build.ps1).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -54,7 +54,7 @@ static class Native {
     }
     [DllImport("user32.dll", CharSet = CharSet.Ansi)] static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
 
-    // Écran principal : { fréquence actuelle, fréquence max disponible dans la même définition }
+    // Primary display: { current rate, max rate available at the same resolution }
     public static int[] RefreshRates() {
         var d = new DEVMODE(); d.dmSize = (short)Marshal.SizeOf(d);
         if (!EnumDisplaySettings(null, -1, ref d)) return new[] { 0, 0 };
@@ -64,8 +64,8 @@ static class Native {
         return new[] { cur, max };
     }
 
-    // Réglages d'accessibilité et de souris (SystemParametersInfo). winIni = 2 : appliqué tout de suite mais pas enregistré,
-    // donc tout revient de soi-même à la prochaine session Windows si BrainUp est coupé net.
+    // Accessibility and mouse settings (SystemParametersInfo). winIni = 2: applied right away but not saved,
+    // so everything comes back on its own at the next Windows session if BrainUp is killed outright.
     [StructLayout(LayoutKind.Sequential)] public struct ACCESSFLAGS { public uint cbSize, dwFlags; }
     [StructLayout(LayoutKind.Sequential)] public struct ANIMATIONINFO { public uint cbSize; public int iMinAnimate; }
     [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, int[] v, uint winIni);
@@ -85,7 +85,7 @@ static class Native {
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHEmptyRecycleBin(IntPtr hwnd, string root, uint flags);
 
-    // Vider la liste de mémoire « en attente » (standby) : demande les droits administrateur.
+    // Clear the "standby" memory list: needs administrator rights.
     [DllImport("ntdll.dll")] static extern int NtSetSystemInformation(int cls, ref int info, int len);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr proc, uint access, out IntPtr token);
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool LookupPrivilegeValue(string sys, string name, out long luid);
@@ -93,7 +93,7 @@ static class Native {
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TOKEN_PRIV n, int len, IntPtr prev, IntPtr retLen);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
-    // Prévient Windows qu'un réglage a changé (ex. la transparence), pour qu'il l'applique tout de suite.
+    // Tells Windows a setting changed (e.g. transparency), so it applies it right away.
     public static void BroadcastSettingChange(string what) { IntPtr r; SendMessageTimeout((IntPtr)0xFFFF, 0x1A, IntPtr.Zero, what, 2, 1000, out r); }
 
     public static bool PurgeStandby() {
@@ -117,7 +117,7 @@ static class Sys {
     public static readonly string Netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");
     public static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
 
-    // Lance un outil de Windows sans fenêtre et renvoie ce qu'il écrit.
+    // Runs a Windows tool with no window and returns what it writes.
     public static string Run(string file, string args) {
         var psi = new ProcessStartInfo(file, args);
         psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
@@ -134,7 +134,7 @@ static class Sys {
     }
 
     public static string ProcessPath(int pid) {
-        IntPtr h = Native.OpenProcess(0x1000, false, pid);   // PROCESS_QUERY_LIMITED_INFORMATION : marche aussi sur les jeux protégés
+        IntPtr h = Native.OpenProcess(0x1000, false, pid);   // PROCESS_QUERY_LIMITED_INFORMATION: works even on protected games
         if (h == IntPtr.Zero) return null;
         try { var sb = new StringBuilder(1024); int n = sb.Capacity; return Native.QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null; }
         finally { Native.CloseHandle(h); }
@@ -161,22 +161,22 @@ static class Sys {
     }
 
     public static string Size(long bytes) {
-        if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Fr) + " Go";
-        return Math.Round(bytes / 1048576.0).ToString(Fr) + " Mo";
+        if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Fr) + " GB";
+        return Math.Round(bytes / 1048576.0).ToString(Fr) + " MB";
     }
 }
 
 public class Settings {
     public static readonly string[] DefaultSlowApps = { "chrome", "msedge", "firefox", "opera", "brave", "OneDrive", "Teams", "ms-teams", "Dropbox",
-        "GoogleDriveFS", "steamwebhelper", "EpicGamesLauncher", "Spotify", "Creative Cloud", "AdobeIPCBroker" };   // pas Discord : il sert au vocal
+        "GoogleDriveFS", "steamwebhelper", "EpicGamesLauncher", "Spotify", "Creative Cloud", "AdobeIPCBroker" };   // not Discord: it's used for voice chat
 
-    // Pendant une partie
+    // During a session
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
                 GameProfile = true, Nagle = true;
-    // Boost de tout le PC
+    // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
-    // L'app
+    // The app
     public bool Notify = true;
     public string GamePriority = "High", PingTarget = "1.1.1.1";
     public int LagThreshold = 100;
@@ -192,7 +192,7 @@ public class Settings {
         foreach (string line in File.ReadAllLines(FilePath)) {
             int i = line.IndexOf('='); if (i < 0) continue;
             string k = line.Substring(0, i), v = line.Substring(i + 1);
-            if (k == "game") { if (v.Length > 0) s.Games.Add(v); continue; }   // ancien format
+            if (k == "game") { if (v.Length > 0) s.Games.Add(v); continue; }   // old format
             var f = typeof(Settings).GetField(k, BindingFlags.Public | BindingFlags.Instance);
             if (f == null) continue;
             int n;
@@ -227,7 +227,7 @@ static class Games {
         return path != null && Dirs.IsMatch(path) && !NotGame.IsMatch(path);
     }
 
-    // « VALORANT-Win64-Shipping » -> « VALORANT »
+    // "VALORANT-Win64-Shipping" -> "VALORANT"
     public static string Pretty(string name) {
         string n = Regex.Replace(name, @"(-Win64)?-Shipping$|Client(-Win64-Shipping)?$", "", RegexOptions.IgnoreCase).Trim('-', ' ');
         return n.Length > 0 ? n : name;
@@ -238,7 +238,7 @@ public class PingStats {
     public int Avg = -1, Max = -1, Loss, Jitter;
     public bool Has { get { return Avg >= 0; } }
 
-    // Échantillons en ms, -1 pour un paquet perdu.
+    // Samples in ms, -1 for a lost packet.
     public static PingStats Of(IList<int> s) {
         var r = new PingStats(); var ok = s.Where(x => x >= 0).ToList();
         if (s.Count > 0) r.Loss = (int)Math.Round(100.0 * (s.Count - ok.Count) / s.Count);
@@ -258,14 +258,14 @@ public class Finding {
 public class NetResult {
     public bool Wifi; public int Signal, Channel, Neighbours; public string Band = "?";
     public PingStats Internet, Box; public double Mbps;
-    public List<KeyValuePair<string, int>> Lines = new List<KeyValuePair<string, int>>();   // pour le journal (0 normal, 1 ok, 2 alerte)
+    public List<KeyValuePair<string, int>> Lines = new List<KeyValuePair<string, int>>();   // for the log (0 normal, 1 ok, 2 alert)
     public List<string> Advice = new List<string>();
     public void Line(string t) { Lines.Add(new KeyValuePair<string, int>(t, 0)); }
     public void Warn(string t) { Lines.Add(new KeyValuePair<string, int>("  -> " + t, 2)); Advice.Add(t); }
 }
 
 static class Net {
-    // Lit la sortie de « netsh wlan show interfaces » (français ou anglais).
+    // Reads the output of "netsh wlan show interfaces" (French or English).
     public static bool ReadWifi(string text, out int signal, out string band, out int channel) {
         signal = 0; band = "?"; channel = 0;
         var m = Regex.Match(text, @"(?m)^\s*Signal\s*:\s*(\d+)\s*%");
@@ -276,10 +276,10 @@ static class Net {
         return true;
     }
 
-    // Autres points d'accès sur le même canal, d'après « netsh wlan show networks mode=bssid ».
+    // Other access points on the same channel, from "netsh wlan show networks mode=bssid".
     public static int Neighbours(string text, int channel) {
         int same = Regex.Matches(text, @"(?m)^\s*(Canal|Channel)\s*:\s*(\d+)").Cast<Match>().Count(m => int.Parse(m.Groups[2].Value) == channel);
-        return Math.Max(0, same - 1);   // -1 : ta propre box est dans la liste
+        return Math.Max(0, same - 1);   // -1: your own router is in the list
     }
 
     public static List<int> PingMany(string host, int count) {
@@ -311,68 +311,68 @@ static class Net {
         string wl = ""; try { wl = Sys.Run(Sys.Netsh, "wlan show interfaces"); } catch { }
         r.Wifi = ReadWifi(wl, out r.Signal, out r.Band, out r.Channel);
         if (r.Wifi) {
-            r.Line(string.Format("  Wi-Fi : signal {0}% | bande {1} | canal {2}", r.Signal, r.Band, r.Channel));
-            if (r.Signal < 70) r.Warn("Signal faible : rapproche-toi de la box ou passe en câble Ethernet.");
-            if (Regex.IsMatch(r.Band, @"2[.,]4")) r.Warn("Tu es en 2.4 GHz : connecte-toi au réseau 5 GHz (moins de latence).");
+            r.Line(string.Format("  Wi-Fi: signal {0}% | band {1} | channel {2}", r.Signal, r.Band, r.Channel));
+            if (r.Signal < 70) r.Warn("Weak signal: move closer to the router or switch to an Ethernet cable.");
+            if (Regex.IsMatch(r.Band, @"2[.,]4")) r.Warn("You're on 2.4 GHz: connect to the 5 GHz network (less latency).");
             try { r.Neighbours = Neighbours(Sys.Run(Sys.Netsh, "wlan show networks mode=bssid"), r.Channel); } catch { }
-            if (r.Neighbours >= 3) r.Warn(string.Format("{0} autres réseaux Wi-Fi sont sur ton canal {1} : change de canal dans l'interface de ta box.", r.Neighbours, r.Channel));
+            if (r.Neighbours >= 3) r.Warn(string.Format("{0} other Wi-Fi networks are on your channel {1}: change the channel in your router's interface.", r.Neighbours, r.Channel));
         } else {
-            r.Line("  Réseau : câble Ethernet");
+            r.Line("  Network: Ethernet cable");
         }
 
         r.Internet = PingStats.Of(PingMany(target, 10));
         string gw = Gateway();
         if (gw != null) r.Box = PingStats.Of(PingMany(gw, 10));
-        if (!r.Internet.Has) { r.Warn("Internet ne répond pas au ping (" + target + ")."); return r; }
-        r.Line(string.Format("  Ping Internet : {0} ms | gigue {1} ms | perte {2} %", r.Internet.Avg, r.Internet.Jitter, r.Internet.Loss));
+        if (!r.Internet.Has) { r.Warn("The internet isn't answering ping (" + target + ")."); return r; }
+        r.Line(string.Format("  Internet ping: {0} ms | jitter {1} ms | loss {2}%", r.Internet.Avg, r.Internet.Jitter, r.Internet.Loss));
         if (r.Box != null && r.Box.Has) {
-            r.Line(string.Format("  Ping vers la box : {0} ms", r.Box.Avg));
-            if (r.Box.Avg > 10 || r.Box.Loss > 0) r.Warn("Le problème est entre ton PC et ta box (Wi-Fi), pas chez ton opérateur.");
-            else if (r.Internet.Avg > 60) r.Warn("Ta box répond bien : la latence vient de ta connexion Internet ou du serveur du jeu.");
+            r.Line(string.Format("  Ping to the router: {0} ms", r.Box.Avg));
+            if (r.Box.Avg > 10 || r.Box.Loss > 0) r.Warn("The problem is between your PC and your router (Wi-Fi), not at your provider.");
+            else if (r.Internet.Avg > 60) r.Warn("Your router responds well: the latency comes from your internet connection or the game server.");
         }
-        if (r.Internet.Loss > 0) r.Warn("Des paquets se perdent : en jeu, ça donne des téléportations et des tirs qui ne comptent pas.");
-        if (r.Internet.Jitter > 15) r.Warn("Le ping varie beaucoup : un téléchargement ou un autre appareil charge la connexion.");
+        if (r.Internet.Loss > 0) r.Warn("Packets are being lost: in game, that means teleports and shots that don't count.");
+        if (r.Internet.Jitter > 15) r.Warn("The ping varies a lot: a download or another device is loading the connection.");
 
         long a = Received(); System.Threading.Thread.Sleep(1000); long b = Received();
         r.Mbps = Math.Round((b - a) * 8 / 1e6, 1);
-        if (r.Mbps > 5) r.Warn(string.Format(Sys.Fr, "Ta connexion reçoit déjà {0} Mbit/s : quelque chose télécharge (Steam, un navigateur, un autre appareil ?).", r.Mbps));
+        if (r.Mbps > 5) r.Warn(string.Format(Sys.Fr, "Your connection is already receiving {0} Mbit/s: something is downloading (Steam, a browser, another device?).", r.Mbps));
         return r;
     }
 }
 
 static class Checkup {
-    // Ce qui bride le PC sans que tu le saches. Uri : la page des Paramètres Windows qui règle le problème.
+    // What's holding the PC back without you knowing. Uri: the Windows Settings page that fixes it.
     public static List<Finding> Run() {
         var l = new List<Finding>();
         int[] hz = Native.RefreshRates();
-        if (hz[1] > hz[0]) l.Add(new Finding(string.Format("Ton écran tourne à {0} Hz alors qu'il peut monter à {1} Hz.", hz[0], hz[1]), "ms-settings:display-advanced", false));
-        else if (hz[0] > 0) l.Add(new Finding(string.Format("Écran : {0} Hz, au maximum.", hz[0]), null, true));
+        if (hz[1] > hz[0]) l.Add(new Finding(string.Format("Your display runs at {0} Hz when it can go up to {1} Hz.", hz[0], hz[1]), "ms-settings:display-advanced", false));
+        else if (hz[0] > 0) l.Add(new Finding(string.Format("Display: {0} Hz, at the maximum.", hz[0]), null, true));
 
         if (1.Equals(Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "HistoricalCaptureEnabled")))
-            l.Add(new Finding("La Xbox Game Bar enregistre en continu en arrière-plan : la couper fait gagner des FPS.", "ms-settings:gaming-captures", false));
+            l.Add(new Finding("The Xbox Game Bar records continuously in the background: turning it off gains FPS.", "ms-settings:gaming-captures", false));
         if (1.Equals(Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode")))
-            l.Add(new Finding("La planification GPU à accélération matérielle est coupée. Active-la, puis redémarre.", "ms-settings:display-advancedgraphics", false));
+            l.Add(new Finding("Hardware-accelerated GPU scheduling is off. Turn it on, then restart.", "ms-settings:display-advancedgraphics", false));
         if (0.Equals(Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AutoGameModeEnabled")))
-            l.Add(new Finding("Le Mode jeu de Windows est coupé. BrainUp l'active pendant tes parties.", "ms-settings:gaming-gamemode", false));
+            l.Add(new Finding("Windows Game Mode is off. BrainUp turns it on during your sessions.", "ms-settings:gaming-gamemode", false));
 
         Native.POWER pw;
         if (Native.GetSystemPowerStatus(out pw) && pw.ACLineStatus == 0 && pw.BatteryFlag != 128)
-            l.Add(new Finding("Tu es sur batterie : branche le chargeur, sinon Windows bride le processeur et la carte graphique.", null, false));
+            l.Add(new Finding("You're on battery: plug in the charger, otherwise Windows throttles the processor and the graphics card.", null, false));
 
         var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
         string letter = d.Name.TrimEnd('\\', ':');
         if (d.TotalSize > 0 && d.AvailableFreeSpace < d.TotalSize / 10)
-            l.Add(new Finding(string.Format("Il reste {0} sur le disque {1} : en dessous de 10 %, Windows et les jeux ralentissent.", Sys.Size(d.AvailableFreeSpace), letter), "ms-settings:storagesense", false));
-        else l.Add(new Finding(string.Format("{1} libres sur le disque {0}.", letter, Sys.Size(d.AvailableFreeSpace)), null, true));
+            l.Add(new Finding(string.Format("{0} left on drive {1}: below 10%, Windows and games slow down.", Sys.Size(d.AvailableFreeSpace), letter), "ms-settings:storagesense", false));
+        else l.Add(new Finding(string.Format("{1} free on drive {0}.", letter, Sys.Size(d.AvailableFreeSpace)), null, true));
 
         int pct; long free, total; Sys.Ram(out pct, out free, out total);
-        l.Add(new Finding(string.Format(Sys.Fr, "RAM : {0:0.0} Go libres sur {1:0} Go.", free / 1024.0, total / 1024.0), null, pct >= 20));
+        l.Add(new Finding(string.Format(Sys.Fr, "RAM: {0:0.0} GB free of {1:0} GB.", free / 1024.0, total / 1024.0), null, pct >= 20));
         return l.OrderBy(f => f.Ok).ToList();
     }
 }
 
-// Tout ce qui est changé pour une partie (game) ou pour tout le PC (game == null), et remis comme avant ensuite.
-// Deux boosts peuvent s'empiler (PC puis jeu) : chacun ne note que ce qu'il a lui-même changé.
+// Everything changed for a session (game) or for the whole PC (game == null), and restored afterward.
+// Two boosts can stack (PC then game): each only records what it changed itself.
 public class Booster {
     const string GameBarKey = @"Software\Microsoft\GameBar";
     const string HighPerf = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
@@ -401,30 +401,30 @@ public class Booster {
             bool high = s.GamePriority != "AboveNormal";
             try {
                 game.PriorityClass = high ? ProcessPriorityClass.High : ProcessPriorityClass.AboveNormal;
-                log("  Priorité CPU du jeu : " + (high ? "haute" : "au-dessus de la normale"), 1);
-                Active.Add(high ? "Jeu en priorité haute" : "Jeu en priorité élevée");
-            } catch { log("  Priorité du jeu non modifiable (anti-triche ?)", 0); }
+                log("  Game CPU priority: " + (high ? "high" : "above normal"), 1);
+                Active.Add(high ? "Game at high priority" : "Game at above-normal priority");
+            } catch { log("  Game priority can't be changed (anti-cheat?)", 0); }
         }
         if (s.Plan) {
             string cur = Sys.ActivePlan(); int minAc, minDc;
-            // Un plan qui garde déjà le processeur à 100 % (Performances optimales, plan de constructeur…) est gardé tel quel.
+            // A plan that already keeps the processor at 100% (Ultimate Performance, OEM plan…) is kept as-is.
             bool already = ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out minAc, out minDc) && minAc >= 100;
             if (cur != null && !already && !cur.Equals(HighPerf, StringComparison.OrdinalIgnoreCase)) {
                 origPlan = cur; Sys.Run(Sys.PowerCfg, "/setactive SCHEME_MIN");
-                log("  Plan d'alimentation : performances élevées", 1);
-            } else log("  Plan d'alimentation : déjà réglé pour la performance", 1);
-            Active.Add("Performances élevées");
+                log("  Power plan: high performance", 1);
+            } else log("  Power plan: already set for performance", 1);
+            Active.Add("High performance");
         }
-        if (s.CoreParking) Tweak("SUB_PROCESSOR", "CPMINCORES", 100, "  Cœurs du processeur : tous actifs", "Tous les cœurs actifs", log);
-        if (s.WifiPower) Tweak(WifiSub, WifiSetting, 0, "  Carte Wi-Fi : économie d'énergie coupée", "Wi-Fi sans économie d'énergie", log);
+        if (s.CoreParking) Tweak("SUB_PROCESSOR", "CPMINCORES", 100, "  Processor cores: all active", "All cores active", log);
+        if (s.WifiPower) Tweak(WifiSub, WifiSetting, 0, "  Wi-Fi card: power saving turned off", "Wi-Fi without power saving", log);
 
         if (!pc && s.GameMode) {
             using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true))
                 if (k != null && 0.Equals(k.GetValue("AutoGameModeEnabled"))) {
                     k.SetValue("AutoGameModeEnabled", 1, RegistryValueKind.DWord); gameModeChanged = true;
-                    log("  Mode jeu de Windows : activé", 1);
+                    log("  Windows Game Mode: turned on", 1);
                 }
-            Active.Add("Mode jeu");
+            Active.Add("Game Mode");
         }
 
         if (s.Background) {
@@ -438,8 +438,8 @@ public class Booster {
                     } catch { p.Dispose(); }
                 }
             if (lowered.Count > 0) {
-                log("  Applis de fond ralenties : " + string.Join(", ", lowered.Select(l => l.Key.ProcessName).Distinct()), 1);
-                Active.Add("Applis de fond en retrait");
+                log("  Background apps slowed down: " + string.Join(", ", lowered.Select(l => l.Key.ProcessName).Distinct()), 1);
+                Active.Add("Background apps held back");
             }
         }
         if (s.Ram) {
@@ -447,16 +447,16 @@ public class Booster {
             if (pct < 20) {
                 foreach (var l in lowered) { try { Native.EmptyWorkingSet(l.Key.Handle); } catch { } }
                 int pct2; long free2, total2; Sys.Ram(out pct2, out free2, out total2);
-                log(string.Format("  RAM libérée : {0} Mo (il reste {1} % de libre)", Math.Max(0, free2 - free), pct2), 1);
-                Active.Add("RAM libérée");
+                log(string.Format("  RAM freed: {0} MB ({1}% free left)", Math.Max(0, free2 - free), pct2), 1);
+                Active.Add("RAM freed");
                 foreach (var p in Process.GetProcesses().Where(p => p.Id != gameId && p.WorkingSet64 > 500L << 20 && p.SessionId != 0 && !ProcWatch.IsSystem(p.ProcessName) && !Games.IsGame(p.ProcessName, Sys.ProcessPath(p.Id), s.Games)).OrderByDescending(p => p.WorkingSet64).Take(3))
-                    log(string.Format(Sys.Fr, "  -> {0} occupe {1:0.0} Go : ferme-le si tu n'en as pas besoin.", p.ProcessName, p.WorkingSet64 / 1073741824.0), 2);
+                    log(string.Format(Sys.Fr, "  -> {0} is using {1:0.0} GB: close it if you don't need it.", p.ProcessName, p.WorkingSet64 / 1073741824.0), 2);
             }
         }
-        if (s.Standby && Sys.IsAdmin && Native.PurgeStandby()) { log("  Mémoire en attente : vidée", 1); Active.Add("Mémoire en attente vidée"); }
+        if (s.Standby && Sys.IsAdmin && Native.PurgeStandby()) { log("  Standby memory: cleared", 1); Active.Add("Standby memory cleared"); }
         if (Sys.IsAdmin) {
-            if (s.Updates) Pause(new[] { "wuauserv", "BITS", "DoSvc" }, "  Windows Update et téléchargements de fond : en pause", "Windows Update en pause", log);
-            if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexation et SysMain : en pause", "Indexation en pause", log);
+            if (s.Updates) Pause(new[] { "wuauserv", "BITS", "DoSvc" }, "  Windows Update and background downloads: paused", "Windows Update paused", log);
+            if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexing and SysMain: paused", "Indexing paused", log);
             if (s.GameProfile) ApplyGameProfile(log);
             if (s.Nagle) ApplyNagle(log);
         }
@@ -465,17 +465,17 @@ public class Booster {
             var m = new int[3];
             if (Native.SystemParametersInfo(3, 0, m, 0) && m[2] != 0) {                      // SPI_GETMOUSE
                 mouseOrig = m; Native.SystemParametersInfo(4, 0, new[] { 0, 0, 0 }, 2);      // SPI_SETMOUSE
-                log("  Accélération de la souris : coupée", 1);
+                log("  Mouse acceleration: turned off", 1);
             }
-            Active.Add("Souris sans accélération");
+            Active.Add("Mouse without acceleration");
         }
         if (!pc && s.StickyKeys) {
-            stickyOrig = DropHotkey(0x3A, 0x3B);   // touches rémanentes (Maj x5)
-            toggleOrig = DropHotkey(0x34, 0x35);   // touches bascules (Verr. num. 5 s)
-            if (stickyOrig != null || toggleOrig != null) log("  Raccourcis des touches rémanentes : bloqués", 1);
-            Active.Add("Touches rémanentes bloquées");
+            stickyOrig = DropHotkey(0x3A, 0x3B);   // Sticky Keys (Shift x5)
+            toggleOrig = DropHotkey(0x34, 0x35);   // Toggle Keys (Num Lock 5 s)
+            if (stickyOrig != null || toggleOrig != null) log("  Sticky Keys shortcuts: blocked", 1);
+            Active.Add("Sticky Keys blocked");
         }
-        if (!pc && s.WinKey) { keys.Start(game.Id); log("  Touche Windows : bloquée dans le jeu", 1); Active.Add("Touche Windows bloquée"); }
+        if (!pc && s.WinKey) { keys.Start(game.Id); log("  Windows key: blocked in game", 1); Active.Add("Windows key blocked"); }
 
         if (pc && s.Visuals) {
             int anim = 0;
@@ -491,15 +491,15 @@ public class Booster {
                     transparencyOrig = 1; k.SetValue("EnableTransparency", 0, RegistryValueKind.DWord); transparencyChanged = true;
                     Native.BroadcastSettingChange("ImmersiveColorSet");
                 }
-            log("  Animations et transparence de Windows : coupées", 1); Active.Add("Animations coupées");
+            log("  Windows animations and transparency: turned off", 1); Active.Add("Animations off");
         }
     }
 
-    // Pendant le boost : si la mémoire libre passe sous 15 %, on revide la mémoire en attente.
+    // During the boost: if free memory drops below 15%, clear the standby memory again.
     public void Maintain(Settings s, Action<string, int> log) {
         if (!Running || !s.Standby || !Sys.IsAdmin) return;
         int pct; long free, total; Sys.Ram(out pct, out free, out total);
-        if (pct < 15 && Native.PurgeStandby()) log(string.Format("[{0:HH:mm}] Mémoire libre sous 15 % : mémoire en attente vidée", DateTime.Now), 1);
+        if (pct < 15 && Native.PurgeStandby()) log(string.Format("[{0:HH:mm}] Free memory below 15%: standby memory cleared", DateTime.Now), 1);
     }
 
     public void Stop() {
@@ -541,10 +541,10 @@ public class Booster {
         if (n > 0) { log(line, 1); Active.Add(chip); }
     }
 
-    // Change un réglage du plan d'alimentation actif (secteur et batterie), en notant l'ancienne valeur.
+    // Changes a setting of the active power plan (AC and battery), recording the old value.
     void Tweak(string sub, string setting, int value, string line, string chip, Action<string, int> log) {
         string scheme = Sys.ActivePlan(); int ac, dc;
-        if (scheme == null || !ReadPower(sub, setting, out ac, out dc)) return;   // réglage absent (ex. pas de Wi-Fi)
+        if (scheme == null || !ReadPower(sub, setting, out ac, out dc)) return;   // setting absent (e.g. no Wi-Fi)
         if (ac == value && dc == value) { Active.Add(chip); return; }
         if (!SetPower(scheme, sub, setting, value, value)) return;
         tweaks.Add(new PowerTweak { Scheme = scheme, Sub = sub, Setting = setting, Ac = ac, Dc = dc });
@@ -555,18 +555,18 @@ public class Booster {
         ac = dc = 0;
         var m = Regex.Matches(Sys.Run(Sys.PowerCfg, "/qh SCHEME_CURRENT " + sub + " " + setting), @"0x([0-9a-fA-F]{8})");
         if (Sys.LastExit != 0 || m.Count < 2) return false;
-        ac = Convert.ToInt32(m[m.Count - 2].Groups[1].Value, 16); dc = Convert.ToInt32(m[m.Count - 1].Groups[1].Value, 16);   // les deux dernières : secteur, batterie
+        ac = Convert.ToInt32(m[m.Count - 2].Groups[1].Value, 16); dc = Convert.ToInt32(m[m.Count - 1].Groups[1].Value, 16);   // the last two: AC, battery
         return true;
     }
 
     static bool SetPower(string scheme, string sub, string setting, int ac, int dc) {
         Sys.Run(Sys.PowerCfg, string.Format("/setacvalueindex {0} {1} {2} {3}", scheme, sub, setting, ac)); bool ok = Sys.LastExit == 0;
         Sys.Run(Sys.PowerCfg, string.Format("/setdcvalueindex {0} {1} {2} {3}", scheme, sub, setting, dc)); ok &= Sys.LastExit == 0;
-        Sys.Run(Sys.PowerCfg, "/setactive " + scheme);   // applique le changement
+        Sys.Run(Sys.PowerCfg, "/setactive " + scheme);   // applies the change
         return ok;
     }
 
-    // Met une valeur DWORD en notant l'ancienne. Si elle vaut déjà la cible (autre boost déjà passé), on n'y touche pas.
+    // Sets a DWORD value while recording the old one. If it already equals the target (another boost already ran), leave it alone.
     void RegSet(RegistryKey root, string path, string name, int value) {
         try {
             using (var k = root.CreateSubKey(path)) {
@@ -580,17 +580,17 @@ public class Booster {
         } catch { }
     }
 
-    // Profil « multimédia/jeu » : priorité à l'appli au premier plan, réseau non bridé pour les jeux.
+    // "Multimedia/game" profile: priority to the foreground app, network not throttled for games.
     void ApplyGameProfile(Action<string, int> log) {
         const string mm = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
         RegSet(Registry.LocalMachine, mm, "SystemResponsiveness", 0);
         RegSet(Registry.LocalMachine, mm, "NetworkThrottlingIndex", unchecked((int)0xffffffff));
         RegSet(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 0x26);
-        log("  Profil « jeu » de Windows : priorité au premier plan, réseau non bridé", 1);
-        Active.Add("Profil jeu");
+        log("  Windows 'game' profile: foreground priority, network not throttled", 1);
+        Active.Add("Game profile");
     }
 
-    // Coupe l'algorithme de Nagle sur la (les) carte(s) réseau qui sortent sur Internet : moins de latence en jeu.
+    // Turns off Nagle's algorithm on the network adapter(s) that reach the internet: less latency in game.
     void ApplyNagle(Action<string, int> log) {
         const string ifaces = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
         int n = 0;
@@ -606,7 +606,7 @@ public class Booster {
                 }
             }
         } catch { }
-        if (n > 0) { log("  Latence réseau : algorithme de Nagle coupé", 1); Active.Add("Nagle coupé"); }
+        if (n > 0) { log("  Network latency: Nagle's algorithm turned off", 1); Active.Add("Nagle off"); }
     }
 
     static bool HasGateway(RegistryKey k) {
@@ -617,10 +617,10 @@ public class Booster {
         return false;
     }
 
-    // Enlève le raccourci clavier d'une fonction d'accessibilité, si elle n'est pas déjà allumée. Renvoie l'ancien réglage.
+    // Removes the keyboard shortcut of an accessibility feature, if it isn't already on. Returns the old setting.
     static uint? DropHotkey(uint get, uint set) {
         var a = new Native.ACCESSFLAGS { cbSize = 8 };
-        if (!Native.SystemParametersInfo(get, 8, ref a, 0) || (a.dwFlags & 4) == 0 || (a.dwFlags & 1) != 0) return null;   // 4 : raccourci actif, 1 : fonction allumée
+        if (!Native.SystemParametersInfo(get, 8, ref a, 0) || (a.dwFlags & 4) == 0 || (a.dwFlags & 1) != 0) return null;   // 4: shortcut active, 1: feature on
         uint orig = a.dwFlags; a.dwFlags &= ~4u;
         Native.SystemParametersInfo(set, 8, ref a, 2);
         return orig;
@@ -628,7 +628,7 @@ public class Booster {
     static void RestoreHotkey(uint set, uint flags) { var a = new Native.ACCESSFLAGS { cbSize = 8, dwFlags = flags }; Native.SystemParametersInfo(set, 8, ref a, 2); }
 }
 
-// Bloque les touches Windows tant que le jeu est au premier plan (crochet clavier, sur le fil de la fenêtre).
+// Blocks the Windows keys while the game is in the foreground (keyboard hook, on the window thread).
 public class KeyBlocker {
     IntPtr hook; Native.HookProc proc; int pid;
     public void Start(int gamePid) {
@@ -646,7 +646,7 @@ public class KeyBlocker {
     public void Stop() { if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; } }
 }
 
-// Applis lancées avec Windows : même mécanisme que le Gestionnaire des tâches (clés StartupApproved).
+// Apps launched with Windows: same mechanism as Task Manager (StartupApproved keys).
 public class StartupItem {
     public string Name, Display, Command, Where, ApprovedSub; public RegistryKey Root; public bool Enabled, CanChange;
 }
@@ -657,11 +657,11 @@ static class StartupApps {
 
     public static List<StartupItem> List() {
         var l = new List<StartupItem>();
-        AddRun(l, Registry.CurrentUser, Run, "Run", "Ton compte", true);
-        AddRun(l, Registry.LocalMachine, Run, "Run", "Tous les comptes", Sys.IsAdmin);
-        AddRun(l, Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", "Tous les comptes", Sys.IsAdmin);
-        AddFolder(l, Registry.CurrentUser, Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Dossier Démarrage", true);
-        AddFolder(l, Registry.LocalMachine, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), "Dossier Démarrage commun", Sys.IsAdmin);
+        AddRun(l, Registry.CurrentUser, Run, "Run", "Your account", true);
+        AddRun(l, Registry.LocalMachine, Run, "Run", "All accounts", Sys.IsAdmin);
+        AddRun(l, Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32", "All accounts", Sys.IsAdmin);
+        AddFolder(l, Registry.CurrentUser, Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Startup folder", true);
+        AddFolder(l, Registry.LocalMachine, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), "Common Startup folder", Sys.IsAdmin);
         return l.OrderBy(i => i.Display, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
@@ -687,7 +687,7 @@ static class StartupApps {
         }
     }
 
-    // Nom lisible : la description du .exe (« Discord », « Steam Client Bootstrapper »…) sinon le nom de l'entrée.
+    // Readable name: the .exe description ("Discord", "Steam Client Bootstrapper"…) otherwise the entry name.
     static string Describe(string cmd, string fallback) {
         var m = Regex.Match(cmd ?? "", "^\"([^\"]+)\"|^(\\S+?\\.exe)", RegexOptions.IgnoreCase);
         string exe = m.Success ? (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) : null;
@@ -728,7 +728,7 @@ static class History {
     public static void Add(Session s) {
         bool head = !File.Exists(FilePath);
         using (var w = new StreamWriter(FilePath, true, new UTF8Encoding(true))) {
-            if (head) w.WriteLine("Jeu,Debut,Minutes,PingMoyen,PingMax,PertePct");
+            if (head) w.WriteLine("Game,Start,Minutes,AvgPing,MaxPing,LossPct");
             w.WriteLine(string.Join(",", s.Game.Replace(",", " "), s.Start.ToString("yyyy-MM-dd HH:mm", Inv), s.Minutes.ToString("0.0", Inv),
                 s.Ping < 0 ? "" : s.Ping.ToString(Inv), s.PingMax < 0 ? "" : s.PingMax.ToString(Inv), s.Loss < 0 ? "" : s.Loss.ToString(Inv)));
         }
@@ -751,8 +751,8 @@ static class History {
     }
 }
 
-// DNS rapide : bascule les cartes réseau connectées sur Cloudflare (1.1.1.1), puis remet EXACTEMENT
-// la configuration DNS d'avant (statique propre à l'utilisateur, ou automatique/DHCP) — pas un simple retour au DHCP.
+// Fast DNS: switches the connected network adapters to Cloudflare (1.1.1.1), then restores EXACTLY
+// the previous DNS configuration (the user's own static, or automatic/DHCP) — not just a reset to DHCP.
 static class FastDns {
     static readonly string[] V4 = { "1.1.1.1", "1.0.0.1" };
     static readonly string[] V6 = { "2606:4700:4700::1111", "2606:4700:4700::1001" };
@@ -760,7 +760,7 @@ static class FastDns {
     const string Tcpip6 = @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces";
     static string Backup { get { return Path.Combine(App.DataDir, "dns-backup.ini"); } }
 
-    // Cartes « Up », non-loopback, avec une vraie passerelle (celles qui portent le trafic Internet).
+    // "Up" adapters, non-loopback, with a real gateway (the ones that carry internet traffic).
     static List<NetworkInterface> Active() {
         return NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up
@@ -768,7 +768,7 @@ static class FastDns {
                      && n.GetIPProperties().GatewayAddresses.Any(g => g.Address != null && !g.Address.ToString().StartsWith("0."))).ToList();
     }
 
-    // Le DNS rapide est-il déjà actif ? (au moins une carte sur 1.1.1.1)
+    // Is fast DNS already active? (at least one adapter on 1.1.1.1)
     public static bool IsOn() {
         try {
             return NetworkInterface.GetAllNetworkInterfaces()
@@ -778,19 +778,19 @@ static class FastDns {
         } catch { return false; }
     }
 
-    // DNS fixés par l'utilisateur sur une carte (NameServer du registre). Vide = fourni par DHCP (automatique).
+    // DNS fixed by the user on an adapter (registry NameServer). Empty = provided by DHCP (automatic).
     static string StaticDns(string tcpip, string guid) {
         var v = Sys.RegValue(Registry.LocalMachine, tcpip + "\\" + guid, "NameServer") as string;
         return v == null ? "" : v.Trim();
     }
 
-    // Bascule (true = Cloudflare, false = remet la config sauvegardée). Renvoie le nombre de cartes changées.
+    // Toggle (true = Cloudflare, false = restores the saved config). Returns the number of adapters changed.
     public static int Set(bool on) {
         int n = 0;
         if (on) {
             var lines = new List<string>();
             foreach (var nic in Active()) {
-                lines.Add(nic.Name + "\t" + StaticDns(Tcpip4, nic.Id) + "\t" + StaticDns(Tcpip6, nic.Id));   // on note l'état d'avant
+                lines.Add(nic.Name + "\t" + StaticDns(Tcpip4, nic.Id) + "\t" + StaticDns(Tcpip6, nic.Id));   // record the previous state
                 Apply("ipv4", nic.Name, V4); Apply("ipv6", nic.Name, V6);
                 n++;
             }
@@ -805,7 +805,7 @@ static class FastDns {
                     n++;
                 }
                 try { File.Delete(Backup); } catch { }
-            } else {   // pas de sauvegarde (ex. activé avant cette version) : retour en automatique
+            } else {   // no backup (e.g. enabled before this version): back to automatic
                 foreach (var nic in Active()) { Restore("ipv4", nic.Name, ""); Restore("ipv6", nic.Name, ""); n++; }
             }
         }
@@ -819,7 +819,7 @@ static class FastDns {
             Sys.Run(Sys.Netsh, string.Format("interface {0} add dnsservers name=\"{1}\" {2} index={3} validate=no", fam, name, srv[i], i + 1));
     }
 
-    // Remet la config notée : liste de serveurs statiques, ou automatique (DHCP) si la note est vide.
+    // Restores the recorded config: a list of static servers, or automatic (DHCP) if the record is empty.
     static void Restore(string fam, string name, string servers) {
         if (string.IsNullOrEmpty(servers)) { Sys.Run(Sys.Netsh, string.Format("interface {0} set dnsservers name=\"{1}\" dhcp", fam, name)); return; }
         var list = servers.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -828,7 +828,7 @@ static class FastDns {
 }
 
 static class Tools {
-    // Vide la mémoire inutilisée des applis ouvertes (sauf le jeu). Renvoie les Mo libérés.
+    // Clears unused memory from open apps (except the game). Returns the MB freed.
     public static long FreeRam(int skipPid) {
         int p0; long before, t; Sys.Ram(out p0, out before, out t);
         int self = Process.GetCurrentProcess().Id;
@@ -846,7 +846,7 @@ static class Tools {
         var i = new Native.SHQUERYRBINFO(); i.cbSize = Marshal.SizeOf(i);
         return Native.SHQueryRecycleBin(null, ref i) == 0 ? i.i64Size : 0;
     }
-    public static bool EmptyRecycleBin() { return Native.SHEmptyRecycleBin(IntPtr.Zero, null, 7) == 0; }   // sans confirmation Windows : l'app a déjà demandé
+    public static bool EmptyRecycleBin() { return Native.SHEmptyRecycleBin(IntPtr.Zero, null, 7) == 0; }   // no Windows confirmation: the app already asked
 
     public static long TempSize() {
         long n = 0;
@@ -854,7 +854,7 @@ static class Tools {
         return n;
     }
 
-    // Supprime les fichiers temporaires de l'utilisateur ; ceux qui sont ouverts sont ignorés. Renvoie les octets supprimés.
+    // Deletes the user's temporary files; open ones are skipped. Returns the bytes deleted.
     public static long CleanTemp() {
         long n = 0; string root = Path.GetTempPath();
         foreach (var f in Files(root)) {

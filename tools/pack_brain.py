@@ -1,14 +1,14 @@
-# Copyright (c) 2026 fr3nchh - Sous licence MIT, voir LICENSE.
-"""Convertit le modèle NIH 3D (brain_human-nih3d.glb) en brain-data.js, compact et lisible hors serveur.
+# Copyright (c) 2026 fr3nchh - Licensed under MIT, see LICENSE.
+"""Converts the NIH 3D model (brain_human-nih3d.glb) into brain-data.js, compact and usable without a server.
 
-Usage : python tools/pack_brain.py chemin/vers/brain_human-nih3d.glb brain-data.js
+Usage: python tools/pack_brain.py path/to/brain_human-nih3d.glb brain-data.js
 
-Format binaire (little-endian), encodé en base64 dans window.BRAIN_B64 :
-  float32 min[3], float32 max[3], uint32 nbMeshes
-  par mesh : uint32 nbSommets, uint32 nbIndices
-  par mesh : int16 positions[nbSommets*4] (x,y,z,0 quantifiés dans la boîte min/max),
-             int8 normales[nbSommets*4] (x,y,z,0), uint32 indices[nbIndices]
-Le modèle est tourné pour avoir l'axe Y vers le haut (le fichier d'origine a Z vers le haut).
+Binary format (little-endian), base64-encoded in window.BRAIN_B64:
+  float32 min[3], float32 max[3], uint32 meshCount
+  per mesh: uint32 vertexCount, uint32 indexCount
+  per mesh: int16 positions[vertexCount*4] (x,y,z,0 quantized in the min/max box),
+            int8 normals[vertexCount*4] (x,y,z,0), uint32 indices[indexCount]
+The model is rotated to have the Y axis up (the original file has Z up).
 """
 import array, base64, json, struct, sys
 
@@ -19,7 +19,7 @@ SIZE = {'VEC3': 3, 'SCALAR': 1, 'VEC4': 4}
 def read_accessor(glb, gltf, bin_start, index):
     acc = gltf['accessors'][index]
     view = gltf['bufferViews'][acc['bufferView']]
-    assert 'byteStride' not in view, 'données entrelacées non gérées'
+    assert 'byteStride' not in view, 'interleaved data not supported'
     a = array.array(COMP[acc['componentType']])
     start = bin_start + view.get('byteOffset', 0) + acc.get('byteOffset', 0)
     a.frombytes(glb[start:start + acc['count'] * SIZE[acc['type']] * a.itemsize])
@@ -29,7 +29,7 @@ def read_accessor(glb, gltf, bin_start, index):
 def main(src, dst):
     glb = open(src, 'rb').read()
     magic, _, _ = struct.unpack('<4sII', glb[:12])
-    assert magic == b'glTF', 'pas un fichier GLB'
+    assert magic == b'glTF', 'not a GLB file'
     json_len, = struct.unpack('<I', glb[12:16])
     gltf = json.loads(glb[20:20 + json_len])
     bin_start = 20 + json_len + 8
@@ -40,7 +40,7 @@ def main(src, dst):
             pos = read_accessor(glb, gltf, bin_start, prim['attributes']['POSITION'])
             nor = read_accessor(glb, gltf, bin_start, prim['attributes']['NORMAL'])
             idx = read_accessor(glb, gltf, bin_start, prim['indices'])
-            # Z vers le haut -> Y vers le haut : (x, y, z) -> (x, z, -y)
+            # Z up -> Y up: (x, y, z) -> (x, z, -y)
             for v in (pos, nor):
                 for i in range(0, len(v), 3):
                     v[i + 1], v[i + 2] = v[i + 2], -v[i + 1]
@@ -68,8 +68,8 @@ def main(src, dst):
     with open(dst, 'w', encoding='utf-8') as f:
         f.write('// Modèle : "Detailed Human Brain Model (3D)", Johnson J, NIH 3D (3DPX-021161), CC BY 4.0\n')
         f.write('window.BRAIN_B64="' + base64.b64encode(bytes(out)).decode() + '";\n')
-    print(f'{len(meshes)} meshes, {sum(len(m[0]) // 3 for m in meshes)} sommets, '
-          f'{sum(len(m[2]) // 3 for m in meshes)} triangles, {len(out) / 1e6:.1f} Mo -> {dst}')
+    print(f'{len(meshes)} meshes, {sum(len(m[0]) // 3 for m in meshes)} vertices, '
+          f'{sum(len(m[2]) // 3 for m in meshes)} triangles, {len(out) / 1e6:.1f} MB -> {dst}')
 
 
 if __name__ == '__main__':
