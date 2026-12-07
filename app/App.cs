@@ -41,6 +41,7 @@ public static class App {
         Directory.CreateDirectory(DataDir);
         if (args.Contains("--selftest")) return SelfTest.Run();
         if (args.Contains("--boosttest")) return SelfTest.Boost();
+        if (args.Contains("--iatest")) return SelfTest.IA();
         if (args.Contains("--splashtest")) return Splash.Test(args[Array.IndexOf(args, "--splashtest") + 1]);
         if (args.Contains("--brainshot")) { Splash.Snapshot(args[Array.IndexOf(args, "--brainshot") + 1], 4); return 0; }
 
@@ -1085,6 +1086,48 @@ static class SelfTest {
         Console.WriteLine(after == before ? "Tout est remis comme avant." : "DIFFÉRENCE après le boost !");
         if (force) { Native.SystemParametersInfo(4, 0, mouse0, 0); Native.SystemParametersInfo(0x3B, 8, ref sticky0, 0); }
         return after == before ? 0 : 1;
+    }
+
+    // Vérifie l'Assistant IA : affiche le diagnostic et les recommandations, puis exécute pour de vrai
+    // la libération de la RAM (sans risque) et mesure le nettoyage. Avec --force, supprime vraiment les fichiers.
+    public static int IA() {
+        bool force = Environment.GetCommandLineArgs().Contains("--force");
+        var settings = Settings.Load();
+        var targets = Cleaner.All();
+        foreach (var t in targets.Where(x => x.Default && x.Usable)) t.Measure();
+        var parts = Score.Run(new List<int>(), settings.PingTarget);
+        var sample = new ProcWatch().Sample();
+        int startupOn = 0; try { startupOn = StartupApps.List().Count(i => i.Enabled); } catch { }
+        int ramPct; long rf, rt; Sys.Ram(out ramPct, out rf, out rt);
+        var f = new PcFacts {
+            Note = (int)Math.Round(parts.Average(p => p.Value)),
+            Boosting = false, Admin = Sys.IsAdmin,
+            Junk = targets.Where(x => x.Default && x.Usable).Sum(x => x.Size),
+            RamUsed = 100 - ramPct,
+            PrivacyOff = Privacy.All.Count(t => !t.IsOn && (!t.Admin || Sys.IsAdmin)),
+            StartupOn = startupOn,
+            HeavyProcs = sample.Count(g => !g.Protected && (g.Memory > (1L << 30) || g.Cpu > 20)),
+            UptimeDays = Hardware.Uptime.TotalDays,
+        };
+        var recos = Advisor.Plan(f);
+        Console.WriteLine(Advisor.Headline(f.Note, recos));
+        foreach (var r in recos)
+            Console.WriteLine(string.Format("  [{0,2}] {1}{2}", r.Priority, r.Title, r.Button != null ? "  -> " + r.Button : "  (conseil)"));
+        Console.WriteLine();
+
+        long mb = Tools.FreeRam(-1);
+        if (Sys.IsAdmin) Native.PurgeStandby();
+        Console.WriteLine("Action RAM : " + mb + " Mo libérés" + (Sys.IsAdmin ? " (+ mémoire en attente vidée)" : ""));
+
+        long junk = targets.Where(x => x.Default && x.Usable && x.Size > 0).Sum(x => x.Size);
+        if (force) {
+            long n = targets.Where(x => x.Default && x.Usable && x.Size > 0).Sum(x => x.Clean());
+            Console.WriteLine("Action Nettoyage : " + Sys.Size(n) + " supprimés");
+        } else {
+            Console.WriteLine("Action Nettoyage : " + Sys.Size(junk) + " prêts à supprimer (ajoute --force pour supprimer vraiment)");
+        }
+        Console.WriteLine("iatest OK");
+        return 0;
     }
 
     public static void DemoHistory() {
