@@ -751,18 +751,21 @@ static class History {
     }
 }
 
-// DNS rapide : bascule les cartes réseau connectées sur Cloudflare (1.1.1.1), réversible (retour en automatique/DHCP).
+// DNS rapide : bascule les cartes réseau connectées sur Cloudflare (1.1.1.1), puis remet EXACTEMENT
+// la configuration DNS d'avant (statique propre à l'utilisateur, ou automatique/DHCP) — pas un simple retour au DHCP.
 static class FastDns {
     static readonly string[] V4 = { "1.1.1.1", "1.0.0.1" };
     static readonly string[] V6 = { "2606:4700:4700::1111", "2606:4700:4700::1001" };
+    const string Tcpip4 = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
+    const string Tcpip6 = @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces";
+    static string Backup { get { return Path.Combine(App.DataDir, "dns-backup.ini"); } }
 
     // Cartes « Up », non-loopback, avec une vraie passerelle (celles qui portent le trafic Internet).
-    static IEnumerable<string> ActiveIfaces() {
+    static List<NetworkInterface> Active() {
         return NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up
                      && n.NetworkInterfaceType != NetworkInterfaceType.Loopback
-                     && n.GetIPProperties().GatewayAddresses.Any(g => g.Address != null && !g.Address.ToString().StartsWith("0.")))
-            .Select(n => n.Name);
+                     && n.GetIPProperties().GatewayAddresses.Any(g => g.Address != null && !g.Address.ToString().StartsWith("0."))).ToList();
     }
 
     // Le DNS rapide est-il déjà actif ? (au moins une carte sur 1.1.1.1)
@@ -775,25 +778,52 @@ static class FastDns {
         } catch { return false; }
     }
 
-    // Bascule (true = Cloudflare, false = automatique). Renvoie le nombre de cartes changées.
+    // DNS fixés par l'utilisateur sur une carte (NameServer du registre). Vide = fourni par DHCP (automatique).
+    static string StaticDns(string tcpip, string guid) {
+        var v = Sys.RegValue(Registry.LocalMachine, tcpip + "\\" + guid, "NameServer") as string;
+        return v == null ? "" : v.Trim();
+    }
+
+    // Bascule (true = Cloudflare, false = remet la config sauvegardée). Renvoie le nombre de cartes changées.
     public static int Set(bool on) {
         int n = 0;
-        foreach (string name in ActiveIfaces()) {
-            if (on) {
-                Sys.Run(Sys.Netsh, string.Format("interface ipv4 set dnsservers name=\"{0}\" static {1} primary validate=no", name, V4[0]));
-                if (Sys.LastExit != 0) continue;
-                Sys.Run(Sys.Netsh, string.Format("interface ipv4 add dnsservers name=\"{0}\" {1} index=2 validate=no", name, V4[1]));
-                Sys.Run(Sys.Netsh, string.Format("interface ipv6 set dnsservers name=\"{0}\" static {1} primary validate=no", name, V6[0]));
-                Sys.Run(Sys.Netsh, string.Format("interface ipv6 add dnsservers name=\"{0}\" {1} index=2 validate=no", name, V6[1]));
-            } else {
-                Sys.Run(Sys.Netsh, string.Format("interface ipv4 set dnsservers name=\"{0}\" dhcp", name));
-                if (Sys.LastExit != 0) continue;
-                Sys.Run(Sys.Netsh, string.Format("interface ipv6 set dnsservers name=\"{0}\" dhcp", name));
+        if (on) {
+            var lines = new List<string>();
+            foreach (var nic in Active()) {
+                lines.Add(nic.Name + "\t" + StaticDns(Tcpip4, nic.Id) + "\t" + StaticDns(Tcpip6, nic.Id));   // on note l'état d'avant
+                Apply("ipv4", nic.Name, V4); Apply("ipv6", nic.Name, V6);
+                n++;
             }
-            n++;
+            try { File.WriteAllLines(Backup, lines); } catch { }
+        } else {
+            string[] lines = null;
+            try { if (File.Exists(Backup)) lines = File.ReadAllLines(Backup); } catch { }
+            if (lines != null && lines.Length > 0) {
+                foreach (var line in lines) {
+                    var p = line.Split('\t'); if (p.Length < 3) continue;
+                    Restore("ipv4", p[0], p[1]); Restore("ipv6", p[0], p[2]);
+                    n++;
+                }
+                try { File.Delete(Backup); } catch { }
+            } else {   // pas de sauvegarde (ex. activé avant cette version) : retour en automatique
+                foreach (var nic in Active()) { Restore("ipv4", nic.Name, ""); Restore("ipv6", nic.Name, ""); n++; }
+            }
         }
         Tools.FlushDns();
         return n;
+    }
+
+    static void Apply(string fam, string name, string[] srv) {
+        Sys.Run(Sys.Netsh, string.Format("interface {0} set dnsservers name=\"{1}\" static {2} primary validate=no", fam, name, srv[0]));
+        for (int i = 1; i < srv.Length; i++)
+            Sys.Run(Sys.Netsh, string.Format("interface {0} add dnsservers name=\"{1}\" {2} index={3} validate=no", fam, name, srv[i], i + 1));
+    }
+
+    // Remet la config notée : liste de serveurs statiques, ou automatique (DHCP) si la note est vide.
+    static void Restore(string fam, string name, string servers) {
+        if (string.IsNullOrEmpty(servers)) { Sys.Run(Sys.Netsh, string.Format("interface {0} set dnsservers name=\"{1}\" dhcp", fam, name)); return; }
+        var list = servers.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        Apply(fam, name, list);
     }
 }
 

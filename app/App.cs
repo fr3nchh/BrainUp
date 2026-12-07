@@ -51,6 +51,7 @@ public static class App {
         if (args.Contains("--selftest")) return SelfTest.Run();
         if (args.Contains("--boosttest")) return SelfTest.Boost();
         if (args.Contains("--iatest")) return SelfTest.IA();
+        if (args.Contains("--dnstest")) return SelfTest.Dns();
         if (args.Contains("--splashtest")) return Splash.Test(args[Array.IndexOf(args, "--splashtest") + 1]);
         if (args.Contains("--brainshot")) { Splash.Snapshot(args[Array.IndexOf(args, "--brainshot") + 1], 4); return 0; }
 
@@ -1256,6 +1257,26 @@ static class SelfTest {
         }
         Console.WriteLine("iatest OK");
         return 0;
+    }
+
+    // Teste le « DNS rapide » en vrai : montre l'état avant, bascule sur Cloudflare, puis restaure.
+    // Demande les droits administrateur. Affiche l'état netsh à chaque étape pour qu'on vérifie la réversibilité.
+    public static int Dns() {
+        if (!Sys.IsAdmin) { Console.WriteLine("dnstest : lance en administrateur."); return 1; }
+        Action<string> show = tag => {
+            Console.WriteLine("---- " + tag + " ----");
+            Console.WriteLine(Sys.Run(Sys.Netsh, "interface ipv4 show dnsservers").Trim());
+        };
+        show("AVANT");
+        int on = FastDns.Set(true);
+        Console.WriteLine("\nFastDns.Set(true) : " + on + " carte(s) ; IsOn=" + FastDns.IsOn());
+        show("APRÈS ACTIVATION (attendu : 1.1.1.1 / 1.0.0.1)");
+        int off = FastDns.Set(false);
+        Console.WriteLine("\nFastDns.Set(false) : " + off + " carte(s) ; IsOn=" + FastDns.IsOn());
+        show("APRÈS RESTAURATION (attendu : identique à AVANT)");
+        bool ok = !FastDns.IsOn();
+        Console.WriteLine(ok ? "\ndnstest OK : DNS rapide activé puis restauré." : "\ndnstest : le DNS n'est pas revenu à l'état automatique !");
+        return ok ? 0 : 1;
     }
 
     public static void DemoHistory() {
