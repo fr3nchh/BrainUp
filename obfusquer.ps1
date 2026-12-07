@@ -42,7 +42,13 @@ else {
   <module path="BrainUp.exe" />
 </project>
 "@ | Set-Content -Path $crproj -Encoding UTF8
-    & $cli -n $crproj
+    # ConfuserEx résout les dépendances depuis baseDir : les DLL embarquées (app\lib) y sont copiées
+    # le temps de l'obfuscation, puis retirées (l'exe publié reste un seul fichier, DLL incluses).
+    $libDlls = Get-ChildItem (Join-Path $root 'app\lib') -Filter *.dll
+    $copied = @()
+    foreach ($d in $libDlls) { $dest = Join-Path $root $d.Name; if (-not (Test-Path $dest)) { Copy-Item $d.FullName $dest -Force; $copied += $dest } }
+    try { & $cli -n $crproj }
+    finally { foreach ($c in $copied) { Remove-Item $c -Force -ErrorAction SilentlyContinue } }
     $obf = Join-Path $cxOut 'BrainUp.exe'
     if (-not (Test-Path $obf)) {
         Write-Host "L'obfuscation de l'exe a échoué (voir ci-dessus)." -ForegroundColor Red

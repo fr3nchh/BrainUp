@@ -172,7 +172,8 @@ public class Settings {
 
     // Pendant une partie
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
-                Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true;
+                Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
+                GameProfile = true, Nagle = true;
     // Boost de tout le PC
     public bool PcBoost = false, Visuals = true;
     // L'app
@@ -380,9 +381,12 @@ public class Booster {
 
     class PowerTweak { public string Scheme, Sub, Setting; public int Ac, Dc; }
 
+    class RegSnap { public RegistryKey Root; public string Path, Name; public object Old; public RegistryValueKind Kind; public bool Existed; }
+
     readonly List<KeyValuePair<Process, ProcessPriorityClass>> lowered = new List<KeyValuePair<Process, ProcessPriorityClass>>();
     readonly List<string> stopped = new List<string>();
     readonly List<PowerTweak> tweaks = new List<PowerTweak>();
+    readonly List<RegSnap> regSnaps = new List<RegSnap>();
     readonly KeyBlocker keys = new KeyBlocker();
     bool gameModeChanged, clientAnimChanged, transparencyChanged;
     string origPlan; int[] mouseOrig; uint? stickyOrig, toggleOrig; int? minAnimOrig; object transparencyOrig;
@@ -453,6 +457,8 @@ public class Booster {
         if (Sys.IsAdmin) {
             if (s.Updates) Pause(new[] { "wuauserv", "BITS", "DoSvc" }, "  Windows Update et téléchargements de fond : en pause", "Windows Update en pause", log);
             if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexation et SysMain : en pause", "Indexation en pause", log);
+            if (s.GameProfile) ApplyGameProfile(log);
+            if (s.Nagle) ApplyNagle(log);
         }
 
         if (!pc && s.MouseAccel) {
@@ -517,6 +523,11 @@ public class Booster {
         }
         foreach (var t in tweaks) SetPower(t.Scheme, t.Sub, t.Setting, t.Ac, t.Dc);
         tweaks.Clear();
+        for (int i = regSnaps.Count - 1; i >= 0; i--) {
+            var r = regSnaps[i];
+            try { using (var k = r.Root.OpenSubKey(r.Path, true)) if (k != null) { if (r.Existed) k.SetValue(r.Name, r.Old, r.Kind); else k.DeleteValue(r.Name, false); } } catch { }
+        }
+        regSnaps.Clear();
         if (origPlan != null) { Sys.Run(Sys.PowerCfg, "/setactive " + origPlan); origPlan = null; }
         Active.Clear(); Running = false;
     }
@@ -553,6 +564,57 @@ public class Booster {
         Sys.Run(Sys.PowerCfg, string.Format("/setdcvalueindex {0} {1} {2} {3}", scheme, sub, setting, dc)); ok &= Sys.LastExit == 0;
         Sys.Run(Sys.PowerCfg, "/setactive " + scheme);   // applique le changement
         return ok;
+    }
+
+    // Met une valeur DWORD en notant l'ancienne. Si elle vaut déjà la cible (autre boost déjà passé), on n'y touche pas.
+    void RegSet(RegistryKey root, string path, string name, int value) {
+        try {
+            using (var k = root.CreateSubKey(path)) {
+                if (k == null) return;
+                object cur = k.GetValue(name);
+                if (cur is int && (int)cur == value) return;
+                regSnaps.Add(new RegSnap { Root = root, Path = path, Name = name, Old = cur, Existed = cur != null,
+                                           Kind = cur != null ? k.GetValueKind(name) : RegistryValueKind.DWord });
+                k.SetValue(name, value, RegistryValueKind.DWord);
+            }
+        } catch { }
+    }
+
+    // Profil « multimédia/jeu » : priorité à l'appli au premier plan, réseau non bridé pour les jeux.
+    void ApplyGameProfile(Action<string, int> log) {
+        const string mm = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
+        RegSet(Registry.LocalMachine, mm, "SystemResponsiveness", 0);
+        RegSet(Registry.LocalMachine, mm, "NetworkThrottlingIndex", unchecked((int)0xffffffff));
+        RegSet(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 0x26);
+        log("  Profil « jeu » de Windows : priorité au premier plan, réseau non bridé", 1);
+        Active.Add("Profil jeu");
+    }
+
+    // Coupe l'algorithme de Nagle sur la (les) carte(s) réseau qui sortent sur Internet : moins de latence en jeu.
+    void ApplyNagle(Action<string, int> log) {
+        const string ifaces = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
+        int n = 0;
+        try {
+            using (var root = Registry.LocalMachine.OpenSubKey(ifaces)) {
+                if (root == null) return;
+                foreach (string guid in root.GetSubKeyNames()) {
+                    bool hasGw; using (var k = root.OpenSubKey(guid)) hasGw = k != null && HasGateway(k);
+                    if (!hasGw) continue;
+                    RegSet(Registry.LocalMachine, ifaces + "\\" + guid, "TcpAckFrequency", 1);
+                    RegSet(Registry.LocalMachine, ifaces + "\\" + guid, "TCPNoDelay", 1);
+                    n++;
+                }
+            }
+        } catch { }
+        if (n > 0) { log("  Latence réseau : algorithme de Nagle coupé", 1); Active.Add("Nagle coupé"); }
+    }
+
+    static bool HasGateway(RegistryKey k) {
+        foreach (string name in new[] { "DhcpDefaultGateway", "DefaultGateway" }) {
+            var v = k.GetValue(name) as string[];
+            if (v != null && v.Any(g => !string.IsNullOrEmpty(g) && g != "0.0.0.0")) return true;
+        }
+        return false;
     }
 
     // Enlève le raccourci clavier d'une fonction d'accessibilité, si elle n'est pas déjà allumée. Renvoie l'ancien réglage.

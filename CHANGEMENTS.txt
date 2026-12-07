@@ -2,6 +2,11 @@ Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en hau
 Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
 
 7 décembre 2026
+- Boost : nouveau profil « jeu » de Windows (priorité à l'appli au premier plan, réseau non bridé pour les jeux). Actif par défaut pendant une partie, remis comme avant à la fin. Administrateur. Réglable dans Réglages.
+- Boost : algorithme de Nagle coupé sur ta connexion : les petits paquets partent sans être regroupés, le ping est plus réactif dans les jeux en ligne. Actif par défaut, remis comme avant à la fin. Administrateur. Réglable dans Réglages.
+- Nettoyage : nouvelle carte « Espace disque ». Bouton « Veille prolongée » pour récupérer hiberfil.sys (souvent plusieurs Go) si tu ne t'en sers jamais. Réversible. Administrateur.
+- Nettoyage : bouton « Stockage réservé » pour rendre les ≈ 7 Go que Windows garde pour ses mises à jour. Réversible, effet au prochain nettoyage de Windows. Administrateur.
+- Corrigé : l'obfuscation de l'exe échouait depuis l'ajout de LibreHardwareMonitor (dépendance introuvable). obfusquer.ps1 copie maintenant les DLL le temps de l'obfuscation ; BrainUp.exe est de nouveau obfusqué.
 - Assistant IA : alerte « ton PC chauffe » en priorité dès que le processeur ou la carte graphique dépasse 85 °C, avec quoi vérifier (ventilateurs, aérations, applis lourdes).
 - Température du processeur : lue avec LibreHardwareMonitor (embarqué dans l'exe, rien à installer). Demande les droits administrateur (lance BrainUp en administrateur) ; sinon, c'est indiqué. Vérifié : 54 °C sur ce PC. L'exe est plus lourd (~5 Mo) à cause de cette bibliothèque.
 - Tableau de bord : nouvelle carte « Températures » (processeur et carte graphique), mise à jour toutes les 15 s. Le GPU vient de nvidia-smi (pilotes NVIDIA) ; le CPU de LibreHardwareMonitor (ou, à défaut, de la zone thermique de Windows). Aucune installation requise.

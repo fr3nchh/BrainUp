@@ -464,6 +464,20 @@
               </StackPanel>
             </Border>
           </Grid>
+          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Text="Espace disque" Style="{StaticResource H2}"/>
+              <TextBlock Text="Deux gros fichiers que Windows réserve. Tu peux récupérer la place ; les deux sont réversibles. Administrateur." Style="{StaticResource Note}" Margin="0,0,0,14"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <Button x:Name="BtnHiber" Content="Veille prolongée" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
+                <TextBlock x:Name="HiberInfo" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
+                <Button x:Name="BtnReserved" Grid.Row="1" Content="Stockage réservé" Style="{StaticResource Small}" Margin="0,0,12,0" HorizontalAlignment="Stretch"/>
+                <TextBlock x:Name="ReservedInfo" Grid.Row="1" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+              </Grid>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
 
@@ -589,8 +603,11 @@
               <CheckBox x:Name="OptUpdates" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Mettre Windows Update en pause"/><TextBlock Text="Et les téléchargements de fond de Windows. Administrateur." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
-              <CheckBox x:Name="OptIndexing" Style="{StaticResource Toggle}">
+              <CheckBox x:Name="OptIndexing" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Mettre l'indexation et SysMain en pause"/><TextBlock Text="Ces deux services lisent le disque en fond et peuvent faire saccader les jeux. Administrateur." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptGameProfile" Style="{StaticResource Toggle}">
+                <StackPanel><TextBlock Text="Appliquer le profil « jeu » de Windows"/><TextBlock Text="Dit à Windows de donner la priorité à l'appli au premier plan et de ne plus brider le réseau pour les tâches multimédia. Remis comme avant à la fin. Administrateur." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
             </StackPanel>
           </Border>
@@ -634,8 +651,11 @@
           <Border Style="{StaticResource Card}" Margin="0,14,0,0">
             <StackPanel>
               <TextBlock Text="Réseau" Style="{StaticResource H2}"/>
-              <CheckBox x:Name="OptWifiPower" Style="{StaticResource Toggle}" Margin="0,0,0,18">
+              <CheckBox x:Name="OptWifiPower" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Couper l'économie d'énergie du Wi-Fi"/><TextBlock Text="La carte Wi-Fi ne s'endort plus entre deux paquets : moins de pics de ping, surtout sur portable." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptNagle" Style="{StaticResource Toggle}" Margin="0,0,0,18">
+                <StackPanel><TextBlock Text="Couper l'algorithme de Nagle"/><TextBlock Text="Envoie les petits paquets sans les regrouper : ping plus réactif dans les jeux en ligne. Remis comme avant à la fin. L'effet varie selon le jeu. Administrateur." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
               <TextBlock Text="Serveur pour mesurer le ping"/>
               <WrapPanel Margin="0,8,0,18">

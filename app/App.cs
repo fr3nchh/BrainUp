@@ -499,6 +499,34 @@ public class MainUi {
             Status(ok ? "Cache DNS vidé." : "Windows n'a pas pu vider le cache DNS.");
             if (ok) Log("  Cache DNS vidé", 1);
         };
+        var hiber = F<Button>("BtnHiber");
+        hiber.IsEnabled = Sys.IsAdmin; RefreshHiber();
+        hiber.Click += async (s, e) => {
+            bool on = HiberOn();
+            hiber.IsEnabled = false; Status(on ? "Désactivation de la veille prolongée…" : "Réactivation de la veille prolongée…");
+            long before = SysFree();
+            await Task.Run(() => Sys.Run(Sys.PowerCfg, "/hibernate " + (on ? "off" : "on")));
+            long delta = SysFree() - before;
+            if (!on) Status("Veille prolongée réactivée.");
+            else Status(delta > 0 ? "Veille prolongée désactivée : " + Sys.Size(delta) + " récupérés." : "Veille prolongée désactivée.");
+            Log("  Veille prolongée " + (on ? "désactivée" : "réactivée"), 1);
+            hiber.IsEnabled = Sys.IsAdmin; RefreshHiber(); RefreshDisk();
+        };
+        var rsv = F<Button>("BtnReserved");
+        rsv.IsEnabled = Sys.IsAdmin; RefreshReserved();
+        rsv.Click += async (s, e) => {
+            rsv.IsEnabled = false;
+            bool on = await Task.Run(() => ReservedOn());
+            Status(on ? "Désactivation du stockage réservé…" : "Réactivation du stockage réservé…");
+            long before = SysFree();
+            await Task.Run(() => Sys.Run(Dism, "/Online /Set-ReservedStorageState /State:" + (on ? "Disabled" : "Enabled")));
+            bool ok = Sys.LastExit == 0; long delta = SysFree() - before;
+            if (!ok) Status("Windows a refusé : le stockage réservé peut être verrouillé pendant une mise à jour.");
+            else if (on) Status(delta > 0 ? "Stockage réservé désactivé : " + Sys.Size(delta) + " récupérés." : "Stockage réservé désactivé (effet au prochain nettoyage de Windows).");
+            else Status("Stockage réservé réactivé.");
+            if (ok) Log("  Stockage réservé " + (on ? "désactivé" : "réactivé"), 1);
+            rsv.IsEnabled = Sys.IsAdmin; RefreshReserved(); RefreshDisk();
+        };
         F<Button>("BtnPrivacyAll").Click += (s, e) => {
             int n = 0;
             foreach (var t in Privacy.All) if (!t.IsOn && (!t.Admin || Sys.IsAdmin) && t.Set(true)) n++;
@@ -551,6 +579,37 @@ public class MainUi {
         Tb("DiskSub").Text = string.Format(Sys.Fr, "{0:0} Go libres sur {1:0} Go", d.AvailableFreeSpace / 1073741824.0, d.TotalSize / 1073741824.0);
         var bar = F<Border>("DiskBar"); var parent = (FrameworkElement)bar.Parent;
         bar.Width = parent.ActualWidth * used / 100; bar.Background = used > 90 ? Hex("#E06C5A") : Warn;
+    }
+
+    // ---------- Espace disque : veille prolongée + stockage réservé ----------
+    static readonly string Dism = System.IO.Path.Combine(Environment.SystemDirectory, "Dism.exe");
+
+    static long SysFree() {
+        try { return new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)).AvailableFreeSpace; } catch { return 0; }
+    }
+    static bool HiberOn() {
+        var v = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled");
+        return v is int && (int)v != 0;
+    }
+    static bool ReservedOn() {
+        string o = Sys.Run(Dism, "/Online /Get-ReservedStorageState");
+        var m = System.Text.RegularExpressions.Regex.Match(o, @":\s*([01])\s*$", System.Text.RegularExpressions.RegexOptions.Multiline);
+        return m.Success ? m.Groups[1].Value == "1" : true;   // par défaut : supposé activé
+    }
+    void RefreshHiber() {
+        if (!Sys.IsAdmin) { Tb("HiberInfo").Text = "demande les droits administrateur (voir Réglages)"; return; }
+        bool on = HiberOn();
+        F<Button>("BtnHiber").Content = on ? "Désactiver" : "Réactiver";
+        Tb("HiberInfo").Text = on ? "hiberfil.sys occupe plusieurs Go (≈ ta RAM). À couper si tu n'utilises jamais la mise en veille prolongée."
+                                  : "veille prolongée désactivée ; l'espace est récupéré.";
+    }
+    async void RefreshReserved() {
+        if (!Sys.IsAdmin) { Tb("ReservedInfo").Text = "demande les droits administrateur (voir Réglages)"; return; }
+        Tb("ReservedInfo").Text = "lecture de l'état…";
+        bool on = await Task.Run(() => ReservedOn());
+        F<Button>("BtnReserved").Content = on ? "Désactiver" : "Réactiver";
+        Tb("ReservedInfo").Text = on ? "Windows réserve ≈ 7 Go pour ses mises à jour. Désactiver rend la place (effet au prochain nettoyage de Windows)."
+                                     : "stockage réservé désactivé.";
     }
 
     // ---------- Températures ----------
@@ -891,7 +950,7 @@ public class MainUi {
             { "OptCoreParking", "CoreParking" }, { "OptGameMode", "GameMode" }, { "OptUpdates", "Updates" }, { "OptIndexing", "Indexing" },
             { "OptBackground", "Background" }, { "OptRam", "Ram" }, { "OptStandby", "Standby" }, { "OptMouseAccel", "MouseAccel" },
             { "OptStickyKeys", "StickyKeys" }, { "OptWinKey", "WinKey" }, { "OptWifiPower", "WifiPower" }, { "OptVisuals", "Visuals" },
-            { "OptNotify", "Notify" } };
+            { "OptGameProfile", "GameProfile" }, { "OptNagle", "Nagle" }, { "OptNotify", "Notify" } };
         foreach (var kv in map) {
             var cb = F<CheckBox>(kv.Key); var field = typeof(Settings).GetField(kv.Value); bool isAuto = kv.Value == "Auto";
             cb.IsChecked = (bool)field.GetValue(settings);
@@ -1100,8 +1159,12 @@ static class SelfTest {
             object tr = Sys.RegValue(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency");
             Func<string, string> cores = scheme => string.Join("/", System.Text.RegularExpressions.Regex.Matches(
                 Sys.Run(Sys.PowerCfg, "/qh " + scheme + " SUB_PROCESSOR CPMINCORES"), "0x[0-9a-fA-F]{8}").Cast<System.Text.RegularExpressions.Match>().Skip(3).Select(x => x.Value));
-            return string.Format("plan={0} souris={1} rémanentes={2} anim={3}/{4} transparence={5} cœurs(actuel)={6} cœurs(perf)={7}",
-                Sys.ActivePlan(), string.Join(",", m), st.dwFlags, anim, ai.iMinAnimate, tr, cores("SCHEME_CURRENT"), cores("SCHEME_MIN"));
+            const string mm = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
+            object sr = Sys.RegValue(Registry.LocalMachine, mm, "SystemResponsiveness"), nt = Sys.RegValue(Registry.LocalMachine, mm, "NetworkThrottlingIndex"),
+                   ps = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation");
+            return string.Format("plan={0} souris={1} rémanentes={2} anim={3}/{4} transparence={5} cœurs(actuel)={6} cœurs(perf)={7} profil={8}/{9}/{10}",
+                Sys.ActivePlan(), string.Join(",", m), st.dwFlags, anim, ai.iMinAnimate, tr, cores("SCHEME_CURRENT"), cores("SCHEME_MIN"),
+                sr == null ? "-" : sr.ToString(), nt == null ? "-" : nt.ToString(), ps == null ? "-" : ps.ToString());
         };
         // --force : allume pour le test l'accélération de la souris et le raccourci des touches rémanentes (sans l'enregistrer),
         // pour vérifier que BrainUp les coupe puis les remet ; tout est remis à l'état d'origine à la fin.
