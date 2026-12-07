@@ -751,6 +751,52 @@ static class History {
     }
 }
 
+// DNS rapide : bascule les cartes réseau connectées sur Cloudflare (1.1.1.1), réversible (retour en automatique/DHCP).
+static class FastDns {
+    static readonly string[] V4 = { "1.1.1.1", "1.0.0.1" };
+    static readonly string[] V6 = { "2606:4700:4700::1111", "2606:4700:4700::1001" };
+
+    // Cartes « Up », non-loopback, avec une vraie passerelle (celles qui portent le trafic Internet).
+    static IEnumerable<string> ActiveIfaces() {
+        return NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up
+                     && n.NetworkInterfaceType != NetworkInterfaceType.Loopback
+                     && n.GetIPProperties().GatewayAddresses.Any(g => g.Address != null && !g.Address.ToString().StartsWith("0.")))
+            .Select(n => n.Name);
+    }
+
+    // Le DNS rapide est-il déjà actif ? (au moins une carte sur 1.1.1.1)
+    public static bool IsOn() {
+        try {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up)
+                .SelectMany(n => n.GetIPProperties().DnsAddresses)
+                .Any(a => a.ToString() == V4[0]);
+        } catch { return false; }
+    }
+
+    // Bascule (true = Cloudflare, false = automatique). Renvoie le nombre de cartes changées.
+    public static int Set(bool on) {
+        int n = 0;
+        foreach (string name in ActiveIfaces()) {
+            if (on) {
+                Sys.Run(Sys.Netsh, string.Format("interface ipv4 set dnsservers name=\"{0}\" static {1} primary validate=no", name, V4[0]));
+                if (Sys.LastExit != 0) continue;
+                Sys.Run(Sys.Netsh, string.Format("interface ipv4 add dnsservers name=\"{0}\" {1} index=2 validate=no", name, V4[1]));
+                Sys.Run(Sys.Netsh, string.Format("interface ipv6 set dnsservers name=\"{0}\" static {1} primary validate=no", name, V6[0]));
+                Sys.Run(Sys.Netsh, string.Format("interface ipv6 add dnsservers name=\"{0}\" {1} index=2 validate=no", name, V6[1]));
+            } else {
+                Sys.Run(Sys.Netsh, string.Format("interface ipv4 set dnsservers name=\"{0}\" dhcp", name));
+                if (Sys.LastExit != 0) continue;
+                Sys.Run(Sys.Netsh, string.Format("interface ipv6 set dnsservers name=\"{0}\" dhcp", name));
+            }
+            n++;
+        }
+        Tools.FlushDns();
+        return n;
+    }
+}
+
 static class Tools {
     // Vide la mémoire inutilisée des applis ouvertes (sauf le jeu). Renvoie les Mo libérés.
     public static long FreeRam(int skipPid) {

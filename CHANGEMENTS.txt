@@ -2,6 +2,7 @@ Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en hau
 Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
 
 7 décembre 2026
+- Nettoyage : bouton « DNS rapide » (carte « Mémoire et réseau »). Bascule tes cartes réseau connectées sur Cloudflare (1.1.1.1) pour une résolution des noms plus rapide, et revient en automatique d'un clic. Administrateur.
 - Boost : nouveau profil « jeu » de Windows (priorité à l'appli au premier plan, réseau non bridé pour les jeux). Actif par défaut pendant une partie, remis comme avant à la fin. Administrateur. Réglable dans Réglages.
 - Boost : algorithme de Nagle coupé sur ta connexion : les petits paquets partent sans être regroupés, le ping est plus réactif dans les jeux en ligne. Actif par défaut, remis comme avant à la fin. Administrateur. Réglable dans Réglages.
 - Nettoyage : nouvelle carte « Espace disque ». Bouton « Veille prolongée » pour récupérer hiberfil.sys (souvent plusieurs Go) si tu ne t'en sers jamais. Réversible. Administrateur.

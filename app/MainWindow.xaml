@@ -453,13 +453,15 @@
                 <TextBlock Text="Mémoire et réseau" Style="{StaticResource H2}"/>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                  <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                   <Button x:Name="BtnRam" Content="Libérer la RAM" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
                   <TextBlock Grid.Column="1" Text="la mémoire que les applis gardent sans s'en servir" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
                   <Button x:Name="BtnStandby" Grid.Row="1" Content="Mémoire en attente" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
                   <TextBlock x:Name="StandbyInfo" Grid.Row="1" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
-                  <Button x:Name="BtnDns" Grid.Row="2" Content="Cache DNS" Style="{StaticResource Small}" Margin="0,0,12,0" HorizontalAlignment="Stretch"/>
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="à vider si un site ou un jeu ne trouve plus son serveur" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+                  <Button x:Name="BtnDns" Grid.Row="2" Content="Cache DNS" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="à vider si un site ou un jeu ne trouve plus son serveur" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
+                  <Button x:Name="BtnFastDns" Grid.Row="3" Content="DNS rapide" Style="{StaticResource Small}" Margin="0,0,12,0" HorizontalAlignment="Stretch"/>
+                  <TextBlock x:Name="FastDnsInfo" Grid.Row="3" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center"/>
                 </Grid>
               </StackPanel>
             </Border>

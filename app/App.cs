@@ -499,6 +499,18 @@ public class MainUi {
             Status(ok ? "Cache DNS vidé." : "Windows n'a pas pu vider le cache DNS.");
             if (ok) Log("  Cache DNS vidé", 1);
         };
+        var fdns = F<Button>("BtnFastDns");
+        fdns.IsEnabled = Sys.IsAdmin; RefreshFastDns();
+        fdns.Click += async (s, e) => {
+            bool on = FastDns.IsOn();
+            fdns.IsEnabled = false; Status(on ? "Retour au DNS automatique…" : "Passage au DNS rapide (Cloudflare)…");
+            int n = await Task.Run(() => FastDns.Set(!on));
+            if (n == 0) Status("Aucune carte réseau connectée à changer.");
+            else if (!on) Status("DNS rapide activé sur " + n + (n > 1 ? " cartes" : " carte") + " (Cloudflare 1.1.1.1).");
+            else Status("DNS remis en automatique sur " + n + (n > 1 ? " cartes." : " carte."));
+            if (n > 0) Log("  DNS rapide " + (on ? "désactivé" : "activé") + " (" + n + ")", 1);
+            fdns.IsEnabled = Sys.IsAdmin; RefreshFastDns();
+        };
         var hiber = F<Button>("BtnHiber");
         hiber.IsEnabled = Sys.IsAdmin; RefreshHiber();
         hiber.Click += async (s, e) => {
@@ -586,6 +598,13 @@ public class MainUi {
 
     static long SysFree() {
         try { return new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)).AvailableFreeSpace; } catch { return 0; }
+    }
+    void RefreshFastDns() {
+        if (!Sys.IsAdmin) { Tb("FastDnsInfo").Text = "demande les droits administrateur (voir Réglages)"; return; }
+        bool on = FastDns.IsOn();
+        F<Button>("BtnFastDns").Content = on ? "DNS automatique" : "DNS rapide";
+        Tb("FastDnsInfo").Text = on ? "sur Cloudflare (1.1.1.1) ; reviens en automatique si un site ne répond plus."
+                                    : "bascule tes cartes réseau sur Cloudflare (1.1.1.1) : résolution des noms plus rapide. Réversible.";
     }
     static bool HiberOn() {
         var v = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled");
