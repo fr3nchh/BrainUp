@@ -28,6 +28,15 @@ public static class App {
 
     [STAThread]
     static int Main(string[] args) {
+        // LibreHardwareMonitorLib et HidSharp sont embarquées dans l'exe : on les charge depuis les ressources.
+        AppDomain.CurrentDomain.AssemblyResolve += (s, e) => {
+            string file = new AssemblyName(e.Name).Name + ".dll";
+            using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream(file)) {
+                if (st == null) return null;
+                var buf = new byte[st.Length]; st.Read(buf, 0, buf.Length); return Assembly.Load(buf);
+            }
+        };
+        AppDomain.CurrentDomain.ProcessExit += (s, e) => Lhm.Close();   // décharge le pilote des capteurs
         bool capture = args.Contains("--capture");
         // Captures d'écran : dossier de données à part, avec des parties de démonstration.
         if (capture) { DataDir = System.IO.Path.Combine(args[Array.IndexOf(args, "--capture") + 1], "data"); Directory.CreateDirectory(DataDir); SelfTest.DemoHistory(); }
@@ -1141,6 +1150,12 @@ static class SelfTest {
         Console.WriteLine(Advisor.Headline(f.Note, recos));
         foreach (var r in recos)
             Console.WriteLine(string.Format("  [{0,2}] {1}{2}", r.Priority, r.Title, r.Button != null ? "  -> " + r.Button : "  (conseil)"));
+        Console.WriteLine();
+
+        var cpu = Temps.Cpu(); var gpu = Temps.Gpu();
+        Console.WriteLine("Température CPU : " + (cpu.Ok ? cpu.Celsius + " °C" : "– (" + cpu.Note + ")"));
+        if (!cpu.Ok && Lhm.Error != null) Console.WriteLine("  LHM : " + Lhm.Error);
+        Console.WriteLine("Température GPU : " + (gpu.Ok ? gpu.Celsius + " °C" : "– (" + gpu.Note + ")"));
         Console.WriteLine();
 
         long mb = Tools.FreeRam(-1);

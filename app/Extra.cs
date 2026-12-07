@@ -88,10 +88,13 @@ static class Temps {
     }
 
     public static TempReading Cpu() {
-        string o = Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature\"");
         int c;
+        if (Lhm.TryCpu(out c)) return new TempReading { Label = "Processeur", Celsius = c, Ok = true };
+        // Repli : la zone thermique ACPI de Windows (sans pilote), pas toujours exposée.
+        string o = Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature\"");
         if (ParseAcpi(o, out c)) return new TempReading { Label = "Processeur", Celsius = c, Ok = true };
-        return new TempReading { Label = "Processeur", Ok = false, Note = "non exposée par ce PC (fréquent sur PC fixe sans pilote dédié)" };
+        return new TempReading { Label = "Processeur", Ok = false,
+            Note = Sys.IsAdmin ? "capteur non lisible sur ce PC" : "lance BrainUp en administrateur pour l'afficher" };
     }
 
     public static TempReading Gpu() {

@@ -12,8 +12,14 @@ if (-not (Test-Path "$app\brain.bin.gz") -or (Get-Item "$app\brain.bin.gz").Leng
     $gz = [IO.Compression.GZipStream]::new($fs, [IO.Compression.CompressionMode]::Compress); $gz.Write($raw, 0, $raw.Length); $gz.Close(); $fs.Close()
 }
 $refs = 'WPF\PresentationFramework.dll', 'WPF\PresentationCore.dll', 'WPF\WindowsBase.dll', 'System.Xaml.dll',
-        'System.ServiceProcess.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll' | ForEach-Object { "/r:$fw\$_" }
+        'System.ServiceProcess.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Management.dll' | ForEach-Object { "/r:$fw\$_" }
+# Températures du CPU : LibreHardwareMonitorLib (+ HidSharp), embarquées dans l'exe et chargées à l'exécution (voir App.Main).
+$refs += "/r:$app\lib\LibreHardwareMonitorLib.dll", "/r:$app\lib\HidSharp.dll"
 & "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /out:"$Out" "/win32icon:$app\BrainUp.ico" `
-    "/resource:$app\MainWindow.xaml,MainWindow.xaml" "/resource:$app\logo.png,logo.png" "/resource:$app\brain.bin.gz,brain.bin.gz" @refs "$app\Engine.cs" "$app\Extra.cs" "$app\Advisor.cs" "$app\Brain.cs" "$app\App.cs"
+    "/resource:$app\MainWindow.xaml,MainWindow.xaml" "/resource:$app\logo.png,logo.png" "/resource:$app\brain.bin.gz,brain.bin.gz" `
+    "/resource:$app\lib\LibreHardwareMonitorLib.dll,LibreHardwareMonitorLib.dll" "/resource:$app\lib\HidSharp.dll,HidSharp.dll" `
+    "/resource:$app\lib\System.Memory.dll,System.Memory.dll" "/resource:$app\lib\System.Buffers.dll,System.Buffers.dll" `
+    "/resource:$app\lib\System.Runtime.CompilerServices.Unsafe.dll,System.Runtime.CompilerServices.Unsafe.dll" "/resource:$app\lib\System.Numerics.Vectors.dll,System.Numerics.Vectors.dll" `
+    @refs "$app\Engine.cs" "$app\Extra.cs" "$app\Advisor.cs" "$app\Sensors.cs" "$app\Brain.cs" "$app\App.cs"
 if ($LASTEXITCODE) { throw 'Compilation échouée' }
 Get-Item $Out | Select-Object Name, Length
