@@ -357,6 +357,24 @@
             </Border>
           </UniformGrid>
 
+          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Text="Températures" Style="{StaticResource H2}"/>
+              <UniformGrid Columns="2">
+                <StackPanel Margin="0,4,10,0">
+                  <TextBlock Text="Processeur" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Big}"/>
+                  <TextBlock x:Name="CpuTempSub" Text="lecture…" Style="{StaticResource Note}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Margin="10,4,0,0">
+                  <TextBlock Text="Carte graphique" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Big}"/>
+                  <TextBlock x:Name="GpuTempSub" Text="lecture…" Style="{StaticResource Note}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
           <Grid Margin="0,14,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Card}">

@@ -243,7 +243,7 @@ public class MainUi {
         foreach (string hw in new[] { Hardware.Cpu(), Hardware.Gpu(), Hardware.Ram(), Hardware.Board(), Hardware.Windows() })
             chips.Children.Add(new Border { Background = Hex("#231C17"), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 8),
                                             Child = new TextBlock { Text = hw, Foreground = Ash, FontSize = 12.5 } });
-        RefreshCheckup(); RefreshClean(); RefreshBin(); RefreshDisk(); RefreshScore();
+        RefreshCheckup(); RefreshClean(); RefreshBin(); RefreshDisk(); RefreshScore(); RefreshTemps();
         if (settings.PcBoost && !capture) StartPcBoost();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -309,6 +309,7 @@ public class MainUi {
         }
         if (tick % 30 == 0) { if (game != null) booster.Maintain(settings, Log); else pcBooster.Maintain(settings, Log); }
         if (tick % 10 == 1) RefreshDisk();
+        if (tick % 15 == 5) RefreshTemps();
         if (tick % 120 == 0) RefreshScore();
         if (tick % 2 == 0 && Showing("Proc")) RefreshProcs();
 
@@ -541,6 +542,23 @@ public class MainUi {
         Tb("DiskSub").Text = string.Format(Sys.Fr, "{0:0} Go libres sur {1:0} Go", d.AvailableFreeSpace / 1073741824.0, d.TotalSize / 1073741824.0);
         var bar = F<Border>("DiskBar"); var parent = (FrameworkElement)bar.Parent;
         bar.Width = parent.ActualWidth * used / 100; bar.Background = used > 90 ? Hex("#E06C5A") : Warn;
+    }
+
+    // ---------- Températures ----------
+    bool tempsBusy;
+    async void RefreshTemps() {
+        if (tempsBusy) return;
+        tempsBusy = true;
+        var r = await Task.Run(() => Tuple.Create(Temps.Cpu(), Temps.Gpu()));
+        tempsBusy = false;
+        SetTemp("CpuTemp", "CpuTempSub", r.Item1);
+        SetTemp("GpuTemp", "GpuTempSub", r.Item2);
+    }
+
+    void SetTemp(string value, string sub, TempReading t) {
+        Tb(value).Text = t.Ok ? t.Celsius + " °C" : "–";
+        Tb(value).Foreground = !t.Ok ? Ash : t.Celsius >= 85 ? Hex("#E06C5A") : t.Celsius >= 70 ? Warn : Ok;
+        Tb(sub).Text = t.Ok ? (t.Celsius >= 85 ? "chaud — vérifie l'aération" : t.Celsius >= 70 ? "tiède, normal en jeu" : "bonne température") : t.Note;
     }
 
     // ---------- Note du PC ----------
@@ -1050,6 +1068,12 @@ static class SelfTest {
         check(p.Avg == 20 && p.Max == 30 && p.Loss == 25 && p.Jitter == 10, "PingStats");
         check(PingStats.Of(new[] { -1, -1 }).Loss == 100 && !PingStats.Of(new[] { -1 }).Has, "PingStats perdu");
         string adv = Advisor.SelfCheck(); check(adv == null, "Advisor : " + adv);
+        int tc;
+        check(Temps.ParseAcpi("3032", out tc) && tc == 30, "ParseAcpi");
+        check(!Temps.ParseAcpi("0", out tc) && !Temps.ParseAcpi("", out tc), "ParseAcpi vide");
+        check(Temps.ParseSmi("\r\n45\r\n", out tc) && tc == 45, "ParseSmi");
+        check(Temps.ParseSmi("46.77", out tc) && tc == 47, "ParseSmi décimal");
+        check(!Temps.ParseSmi("N/A", out tc), "ParseSmi N/A");
         Console.WriteLine(fails.Count == 0 ? "SelfTest OK" : "ÉCHEC : " + string.Join(", ", fails));
         return fails.Count == 0 ? 0 : 1;
     }

@@ -51,6 +51,59 @@ static class Hardware {
     public static string Ram() { int p; long f, t; Sys.Ram(out p, out f, out t); return Math.Round(t / 1024.0) + " Go de RAM"; }
 }
 
+// ---------- Températures ----------
+// Sans pilote ni bibliothèque : GPU via nvidia-smi (fourni avec les pilotes NVIDIA),
+// CPU via la zone thermique ACPI (WMI). Cette dernière n'est pas toujours exposée sur PC fixe.
+public struct TempReading { public string Label; public int Celsius; public bool Ok; public string Note; }
+
+static class Temps {
+    static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
+
+    static string Smi() {
+        foreach (var p in new[] {
+            Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"NVIDIA Corporation\NVSMI\nvidia-smi.exe") })
+            if (File.Exists(p)) return p;
+        return null;
+    }
+
+    // "3032" (dixièmes de kelvin) -> 30 °C. Rejette les valeurs aberrantes.
+    public static bool ParseAcpi(string raw, out int c) {
+        c = 0; int k10;
+        if (!int.TryParse((raw ?? "").Trim(), out k10) || k10 <= 0) return false;
+        c = (int)Math.Round(k10 / 10.0 - 273.15);
+        return c > 0 && c < 125;
+    }
+
+    // Première ligne numérique de la sortie de nvidia-smi (qui peut être décimale, ex. "46.77").
+    public static bool ParseSmi(string outp, out int c) {
+        c = 0;
+        foreach (var line in (outp ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
+            double v;
+            if (double.TryParse(line.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v > 0 && v < 150) {
+                c = (int)Math.Round(v); return true;
+            }
+        }
+        return false;
+    }
+
+    public static TempReading Cpu() {
+        string o = Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature\"");
+        int c;
+        if (ParseAcpi(o, out c)) return new TempReading { Label = "Processeur", Celsius = c, Ok = true };
+        return new TempReading { Label = "Processeur", Ok = false, Note = "non exposée par ce PC (fréquent sur PC fixe sans pilote dédié)" };
+    }
+
+    public static TempReading Gpu() {
+        string smi = Smi();
+        if (smi == null) return new TempReading { Label = "Carte graphique", Ok = false, Note = "nvidia-smi introuvable (carte non NVIDIA ?)" };
+        string o = Sys.Run(smi, "--query-gpu=temperature.gpu --format=csv,noheader,nounits");
+        int c;
+        if (ParseSmi(o, out c)) return new TempReading { Label = "Carte graphique", Celsius = c, Ok = true };
+        return new TempReading { Label = "Carte graphique", Ok = false, Note = "lecture impossible" };
+    }
+}
+
 // ---------- Note du PC ----------
 public class ScorePart { public string Name, Hint; public int Value; }
 

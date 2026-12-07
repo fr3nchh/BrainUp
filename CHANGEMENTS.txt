@@ -2,6 +2,7 @@ Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en hau
 Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
 
 7 décembre 2026
+- Tableau de bord : nouvelle carte « Températures » (processeur et carte graphique), mise à jour toutes les 15 s. Le GPU vient de nvidia-smi (pilotes NVIDIA) ; le CPU vient de la zone thermique de Windows, qui n'est pas toujours exposée sur PC fixe — dans ce cas c'est indiqué clairement. Aucune installation requise.
 - Assistant IA : le bouton « Nettoyer » demande maintenant une confirmation (quelle quantité va être supprimée) avant d'effacer, comme la page Nettoyage.
 - Ajout d'un test intégré « BrainUp.exe --iatest » : il affiche le diagnostic de l'Assistant IA, libère vraiment la RAM et mesure le nettoyage (avec --force, il supprime vraiment). Sert à vérifier les actions de l'IA sans ouvrir l'app.
 - Nouvel « Assistant IA » : une IA locale, gratuite et hors-ligne, faite uniquement pour l'optimisation. Elle analyse ton PC (note, mémoire, fichiers inutiles, démarrage, applis lourdes, pistage) et te dit quoi régler, dans l'ordre d'importance, avec l'action en un clic. Rien n'est envoyé sur Internet, aucune limite de requêtes.
