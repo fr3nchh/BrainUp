@@ -601,6 +601,7 @@ public class MainUi {
             var parts = Score.Run(pings, target);
             int heavy = procs.Sample().Count(g => !g.Protected && (g.Memory > (1L << 30) || g.Cpu > 20));
             int startupOn = 0; try { startupOn = StartupApps.List().Count(i => i.Enabled); } catch { }
+            var ct = Temps.Cpu(); var gt = Temps.Gpu();
             return new PcFacts {
                 Note = (int)Math.Round(parts.Average(p => p.Value)),
                 Boosting = boosting, Admin = admin,
@@ -610,6 +611,7 @@ public class MainUi {
                 StartupOn = startupOn,
                 HeavyProcs = heavy,
                 UptimeDays = Hardware.Uptime.TotalDays,
+                CpuTemp = ct.Ok ? ct.Celsius : 0, GpuTemp = gt.Ok ? gt.Celsius : 0,
             };
         });
         advising = false;
@@ -1136,6 +1138,7 @@ static class SelfTest {
         var sample = new ProcWatch().Sample();
         int startupOn = 0; try { startupOn = StartupApps.List().Count(i => i.Enabled); } catch { }
         int ramPct; long rf, rt; Sys.Ram(out ramPct, out rf, out rt);
+        var cpu = Temps.Cpu(); var gpu = Temps.Gpu();
         var f = new PcFacts {
             Note = (int)Math.Round(parts.Average(p => p.Value)),
             Boosting = false, Admin = Sys.IsAdmin,
@@ -1145,6 +1148,7 @@ static class SelfTest {
             StartupOn = startupOn,
             HeavyProcs = sample.Count(g => !g.Protected && (g.Memory > (1L << 30) || g.Cpu > 20)),
             UptimeDays = Hardware.Uptime.TotalDays,
+            CpuTemp = cpu.Ok ? cpu.Celsius : 0, GpuTemp = gpu.Ok ? gpu.Celsius : 0,
         };
         var recos = Advisor.Plan(f);
         Console.WriteLine(Advisor.Headline(f.Note, recos));
@@ -1152,7 +1156,6 @@ static class SelfTest {
             Console.WriteLine(string.Format("  [{0,2}] {1}{2}", r.Priority, r.Title, r.Button != null ? "  -> " + r.Button : "  (conseil)"));
         Console.WriteLine();
 
-        var cpu = Temps.Cpu(); var gpu = Temps.Gpu();
         Console.WriteLine("Température CPU : " + (cpu.Ok ? cpu.Celsius + " °C" : "– (" + cpu.Note + ")"));
         if (!cpu.Ok && Lhm.Error != null) Console.WriteLine("  LHM : " + Lhm.Error);
         Console.WriteLine("Température GPU : " + (gpu.Ok ? gpu.Celsius + " °C" : "– (" + gpu.Note + ")"));

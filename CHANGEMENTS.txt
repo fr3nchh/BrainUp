@@ -2,6 +2,7 @@ Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en hau
 Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
 
 7 décembre 2026
+- Assistant IA : alerte « ton PC chauffe » en priorité dès que le processeur ou la carte graphique dépasse 85 °C, avec quoi vérifier (ventilateurs, aérations, applis lourdes).
 - Température du processeur : lue avec LibreHardwareMonitor (embarqué dans l'exe, rien à installer). Demande les droits administrateur (lance BrainUp en administrateur) ; sinon, c'est indiqué. Vérifié : 54 °C sur ce PC. L'exe est plus lourd (~5 Mo) à cause de cette bibliothèque.
 - Tableau de bord : nouvelle carte « Températures » (processeur et carte graphique), mise à jour toutes les 15 s. Le GPU vient de nvidia-smi (pilotes NVIDIA) ; le CPU de LibreHardwareMonitor (ou, à défaut, de la zone thermique de Windows). Aucune installation requise.
 - Assistant IA : le bouton « Nettoyer » demande maintenant une confirmation (quelle quantité va être supprimée) avant d'effacer, comme la page Nettoyage.

@@ -18,6 +18,7 @@ public struct PcFacts {
     public int StartupOn;     // applis lancées au démarrage de Windows
     public int HeavyProcs;    // applis qui mangent beaucoup de mémoire ou de CPU
     public double UptimeDays; // depuis combien de temps le PC est allumé
+    public int CpuTemp, GpuTemp; // °C, 0 si inconnu
 }
 
 // Une recommandation : quoi, pourquoi, et l'action d'un clic (Fix) si elle existe.
@@ -35,6 +36,15 @@ static class Advisor {
         var r = new List<Reco>();
         Action<int, string, string, string, string> add = (prio, title, why, btn, fix) =>
             r.Add(new Reco { Priority = prio, Title = title, Why = why, Button = btn, Fix = fix });
+
+        if (f.CpuTemp >= 85 || f.GpuTemp >= 85) {
+            string who = f.CpuTemp >= 85 && f.GpuTemp >= 85 ? string.Format("Ton PC chauffe (processeur {0} °C, carte graphique {1} °C)", f.CpuTemp, f.GpuTemp)
+                       : f.CpuTemp >= 85 ? "Le processeur chauffe (" + f.CpuTemp + " °C)"
+                       : "La carte graphique chauffe (" + f.GpuTemp + " °C)";
+            add(95, who,
+                "Au-dessus de 85 °C, le PC se bride tout seul pour se protéger (donc moins de performances) et s'use plus vite. Vérifie que les ventilateurs tournent et que les aérations ne sont pas bouchées par la poussière ; ferme les applis lourdes.",
+                null, null);
+        }
 
         if (!f.Boosting)
             add(90, "Active le boost de tout le PC",
@@ -96,8 +106,10 @@ static class Advisor {
         for (int i = 1; i < bad.Count; i++) if (bad[i].Priority > bad[i - 1].Priority) return "recos mal triées";
         if (bad[0].Fix != "boost") return "le boost devrait être la priorité";
         if (!bad.Any(x => x.Fix == "ram")) return "la RAM pleine devrait ressortir";
-        var good = Plan(new PcFacts { Note = 95, Boosting = true, Admin = true, Junk = 0, RamUsed = 30, PrivacyOff = 0, StartupOn = 2, HeavyProcs = 0, UptimeDays = 0 });
+        var good = Plan(new PcFacts { Note = 95, Boosting = true, Admin = true, Junk = 0, RamUsed = 30, PrivacyOff = 0, StartupOn = 2, HeavyProcs = 0, UptimeDays = 0, CpuTemp = 50, GpuTemp = 45 });
         if (good.Count != 0) return "des recos sur un PC déjà réglé";
+        var hot = Plan(new PcFacts { Note = 95, Boosting = true, Admin = true, Junk = 0, RamUsed = 30, PrivacyOff = 0, StartupOn = 2, HeavyProcs = 0, UptimeDays = 0, CpuTemp = 92, GpuTemp = 40 });
+        if (hot.Count == 0 || hot[0].Priority < 95) return "l'alerte température ne ressort pas en premier";
         return null;
     }
 }

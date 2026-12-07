@@ -17,11 +17,13 @@ static class Lhm {
     static Computer computer;
     static readonly UpdateVisitor visitor = new UpdateVisitor();
     static bool failed;
+    static readonly object gate = new object();   // LHM n'est pas thread-safe
     public static string Error;   // pour le diagnostic (--iatest)
 
     // Température du processeur en °C. Faux si indisponible (pas d'admin, pilote refusé, capteur absent).
     public static bool TryCpu(out int c) {
         c = 0;
+        lock (gate) {
         if (failed) return false;
         try {
             if (computer == null) { computer = new Computer { IsCpuEnabled = true }; computer.Open(); }
@@ -44,6 +46,7 @@ static class Lhm {
             Error = any ? "capteurs présents mais valeur hors plage" : "aucun capteur de température CPU (pilote noyau non chargé ?)";
             return false;
         } catch (Exception ex) { failed = true; Error = ex.GetType().Name + ": " + ex.Message; Close(); return false; }
+        }
     }
 
     public static void Close() { try { if (computer != null) { computer.Close(); computer = null; } } catch { } }
