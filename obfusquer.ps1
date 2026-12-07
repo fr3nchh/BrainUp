@@ -1,14 +1,63 @@
-# Obfusque le JavaScript du site : le script lisible de index.src.html est
-# obfusqué et écrit dans index.html (le fichier publié).
-# Lancer depuis le dossier BrainUp :  powershell -ExecutionPolicy Bypass -File obfusquer.ps1
-#
-# L'exe (BrainUp.exe) n'est PAS obfusqué : le seul outil installable ici (Obfuscar
-# via .NET 10) réécrit le programme pour .NET 10 et casse l'app .NET Framework 4.8.
-# L'exe reste protégé par la licence et par sa forme compilée.
+# Obfusque BrainUp.exe (avec ConfuserEx) et le JavaScript du site.
+# - L'exe : obfusqué puis TESTÉ (--selftest) ; remplace BrainUp.exe seulement s'il démarre encore.
+#   Pas de renommage : l'app charge son XAML et ses contrôles par leur nom (réflexion), le renommage casserait tout.
+# - Le site : le script lisible de index.src.html est obfusqué et écrit dans index.html (le fichier publié).
+# Recompile d'abord (Recompiler.bat), puis lance :  powershell -ExecutionPolicy Bypass -File obfusquer.ps1
 $root = $PSScriptRoot
 $out = Join-Path $root '.obf-out'; New-Item -ItemType Directory -Force $out | Out-Null
 
 function Section($t) { Write-Host "`n==== $t ====" -ForegroundColor Cyan }
+
+# ---------- L'application (.exe) ----------
+Section "Application : ConfuserEx"
+$cx = Join-Path $root '.obf-tools\confuser'
+$cli = Join-Path $cx 'Confuser.CLI.exe'
+if (-not (Test-Path $cli)) {
+    New-Item -ItemType Directory -Force $cx | Out-Null
+    $zip = Join-Path $cx 'ConfuserEx.zip'
+    Write-Host "Téléchargement de ConfuserEx..."
+    Invoke-WebRequest -UseBasicParsing 'https://github.com/mkaring/ConfuserEx/releases/download/v1.6.0/ConfuserEx-CLI.zip' -OutFile $zip
+    Expand-Archive -Force $zip $cx
+}
+$exe = Join-Path $root 'BrainUp.exe'
+$cxOut = Join-Path $out 'confuser'
+if (-not (Test-Path $exe)) {
+    Write-Host "BrainUp.exe absent : recompile d'abord (Recompiler.bat). On passe au site." -ForegroundColor Red
+}
+elseif (-not (Test-Path $cli)) {
+    Write-Host "ConfuserEx ne s'est pas installé : on passe au site." -ForegroundColor Red
+}
+else {
+    $crproj = Join-Path $out 'brainup.crproj'
+    # Protections sûres uniquement (pas de renommage, ni resources/anti-tamper qui cassent le WPF).
+    @"
+<project outputDir="$cxOut" baseDir="$root" xmlns="http://confuser.codeplex.com">
+  <rule pattern="true" preset="none" inherit="false">
+    <protection id="anti ildasm" />
+    <protection id="constants" />
+    <protection id="ctrl flow" />
+    <protection id="ref proxy" />
+    <protection id="anti debug" />
+  </rule>
+  <module path="BrainUp.exe" />
+</project>
+"@ | Set-Content -Path $crproj -Encoding UTF8
+    & $cli -n $crproj
+    $obf = Join-Path $cxOut 'BrainUp.exe'
+    if (-not (Test-Path $obf)) {
+        Write-Host "L'obfuscation de l'exe a échoué (voir ci-dessus)." -ForegroundColor Red
+    }
+    else {
+        # On ne remplace BrainUp.exe que si l'exe obfusqué démarre encore.
+        & $obf --selftest
+        if ($LASTEXITCODE -eq 0) {
+            Copy-Item $obf $exe -Force
+            Write-Host ("OK  -> BrainUp.exe obfusqué ({0:N0} octets), --selftest réussi." -f (Get-Item $exe).Length) -ForegroundColor Green
+        } else {
+            Write-Host "L'exe obfusqué ne démarre pas (--selftest a échoué) : BrainUp.exe laissé tel quel." -ForegroundColor Red
+        }
+    }
+}
 
 # ---------- Le site (JavaScript) ----------
 Section "Site : obfuscation du script de index.src.html -> index.html"
