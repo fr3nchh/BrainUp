@@ -2,6 +2,8 @@ Ce que Claude a changé dans BrainUp (avant : GameBoost), le plus récent en hau
 Lance Recompiler.bat pour refaire BrainUp.exe après un changement.
 
 7 décembre 2026
+- Site protégé : le JavaScript de index.html est obfusqué (illisible) via obfusquer.ps1. La version lisible reste dans index.src.html (non publiée) : c'est le fichier à modifier, puis relancer obfusquer.ps1.
+- L'exe n'est pas obfusqué : le seul outil installable (Obfuscar sous .NET 10) casse l'app .NET Framework 4.8. Il reste protégé par la licence et par sa forme compilée.
 - Ajout d'une licence (LICENSE) « tous droits réservés » et d'un en-tête de copyright dans chaque fichier : copier ou réutiliser le code est désormais interdit.
 - Nouveau nom : GameBoost s'appelle maintenant BrainUp (l'app, le .exe et le site). Tes réglages, ton historique et le lancement avec Windows sont repris.
 - Le cerveau reste affiché à l'ouverture jusqu'à ce que tu cliques dessus (ou Entrée), puis le tableau de bord s'ouvre.

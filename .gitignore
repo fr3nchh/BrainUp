@@ -2,3 +2,6 @@
 .impeccable/
 GameBoost.exe
 System.IO.FileStream
+.obf-out/
+.obf-tools/
+index.src.html
