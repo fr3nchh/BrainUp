@@ -623,8 +623,12 @@ public class MainUi {
                 Log("  RAM libérée : " + mb + " Mo", 1); b.IsEnabled = true; break;
             }
             case "clean": {
-                b.IsEnabled = false;
                 var picks = cleanTargets.Where(t => t.Default && t.Usable && t.Size > 0).ToList();
+                if (picks.Count == 0) { Status("Rien à nettoyer."); return; }
+                string msg = "Supprimer " + Sys.Size(picks.Sum(t => t.Size)) + " de fichiers inutiles ?\n\n"
+                           + "Tes documents, tes jeux et la corbeille ne sont pas touchés. Les fichiers en cours d'utilisation sont ignorés.";
+                if (MessageBox.Show(win, msg, "Nettoyage", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                b.IsEnabled = false;
                 long n = await Task.Run(() => picks.Sum(t => t.Clean()));
                 Log("  Nettoyage : " + Sys.Size(n) + " supprimés", 1);
                 b.IsEnabled = true; RefreshClean(); RefreshDisk(); break;
