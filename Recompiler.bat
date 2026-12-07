@@ -32,7 +32,10 @@ echo  Compilation...
 powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 if errorlevel 1 goto fail
 echo.
-echo  C'est fait : BrainUp.exe est à jour.
+echo  Protection (obfuscation de l'exe et du site)...
+powershell -NoProfile -ExecutionPolicy Bypass -File obfusquer.ps1
+echo.
+echo  C'est fait : BrainUp.exe est recompilé et protégé.
 echo.
 pause
 exit /b 0
