@@ -2,7 +2,7 @@ What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
 December 8, 2026
-- Site: the brain now keeps turning even when Windows has animations turned off (common on school/work PCs, which set "reduced motion" in the browser). Before, the brain was drawn once and froze. Under reduced motion it spins more gently and ignores the mouse, so it is never frozen.
+- Site: the brain now always turns, even when Windows has animations turned off (common on school/work PCs, which set "reduced motion" in the browser). Before, the brain was drawn once and froze. It now spins at full speed in every case; only the page's other small animations still follow the "reduced motion" setting.
 - New logo: the app icon, the window and taskbar icon, and the site's browser-tab icon (favicon) are now the digit-brain instead of the amber lightning bolt. It is built from a snapshot of the app's own 3D brain (app/brain-logo.png); make_icon.ps1 rebuilds the icon from it.
 
 December 7, 2026
