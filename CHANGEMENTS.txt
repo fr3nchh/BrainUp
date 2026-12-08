@@ -1,6 +1,9 @@
 What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
+December 8, 2026
+- New logo: the app icon, the window and taskbar icon, and the site's browser-tab icon (favicon) are now the digit-brain instead of the amber lightning bolt. It is built from a snapshot of the app's own 3D brain (app/brain-logo.png); make_icon.ps1 rebuilds the icon from it.
+
 December 7, 2026
 - Everything in English: the whole app (interface, log/status messages, AI Assistant, self-test output), the website, the README and this changelog are now in English. Units shown as GB/MB. The app name stays BrainUp.
 - Site: on the landing screen, the brain is shown much bigger and well centered - especially on phones, where it was too small and too high.
