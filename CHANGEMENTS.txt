@@ -2,6 +2,9 @@ What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
 December 11, 2026
+- Safety net: a "Reset the tweaks to Windows defaults" button in Settings undoes every performance tweak at once (power plan, turbo, cores, game settings, animations, mouse, GPU scheduling, network) and stops any boost. It leaves your privacy, DNS, hibernation and cleanup choices alone. Handy if a tweak ever causes trouble.
+- Drive health: the Cleanup page now shows what each drive reports about itself (SMART) - its status, and for SSDs how worn it is and its temperature (wear and temperature need administrator rights). Watch for anything other than "healthy".
+- Two more reversible power tweaks during a boost: the processor turbo becomes aggressive (reaches its boost frequencies sooner), and PCI Express link power saving is turned off (the link to the graphics card and SSD stays at full power). Both are on by default and go back to normal when the boost ends.
 - Settings now take effect instantly: turning an optimization on or off while a boost is running applies or undoes it right away. Before, a change only took effect at the next boost. Checked on a real PC.
 - Starts with Windows, opening the window. On first run BrainUp adds itself to Windows startup and now opens its window instead of staying hidden near the clock. You can turn this off on the Startup/Settings page.
 - More optimizations, all reversible and on by default (Settings, "Processor and Windows" and "Mouse and keyboard"):

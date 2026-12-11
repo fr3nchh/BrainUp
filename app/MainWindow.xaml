@@ -480,6 +480,14 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Text="Drive health" Style="{StaticResource H2}"/>
+              <TextBlock Text="What each drive reports about itself (SMART): its status, and for SSDs how worn it is and its temperature. Anything other than 'healthy' means back up your files." Style="{StaticResource Note}" Margin="0,0,0,12"/>
+              <TextBlock x:Name="DriveHealthSummary" Text="Reading the drives…" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,10"/>
+              <StackPanel x:Name="DriveHealthList"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
 
@@ -614,6 +622,12 @@
               <CheckBox x:Name="OptCpuMax" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Run the processor at full speed"/><TextBlock Text="Holds the minimum processor state at 100%, so it never down-clocks and there's no wake-up delay." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
+              <CheckBox x:Name="OptBoostMode" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Make the turbo aggressive"/><TextBlock Text="The processor reaches its turbo frequencies sooner instead of waiting. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptPciePower" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Keep the PCI Express link at full power"/><TextBlock Text="Stops Windows from power-saving the link to the graphics card and SSD, which can add tiny latency. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
               <CheckBox x:Name="OptTimer" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Raise the timer resolution to 1 ms"/><TextBlock Text="Windows wakes up more often, so timing and input feel more responsive. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
@@ -736,6 +750,8 @@
               <CheckBox x:Name="OptNotify" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Notifications"/><TextBlock Text="A message near the clock when the boost starts." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
+              <Button x:Name="BtnReset" Content="Reset the tweaks to Windows defaults" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+              <TextBlock Text="Safety net: stops any boost and undoes every performance tweak (power, turbo, game settings, animations, mouse, GPU scheduling, network). Leaves your privacy, DNS and cleanup choices alone." Style="{StaticResource Note}" Margin="0,0,0,16"/>
               <TextBlock x:Name="AdminInfo" Style="{StaticResource Note}" Margin="0,0,0,12"/>
               <Button x:Name="BtnAdmin" Content="Restart as administrator" Style="{StaticResource Ghost}"/>
               <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,18,0,0"

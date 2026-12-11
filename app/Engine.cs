@@ -177,7 +177,7 @@ public class Settings {
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
                 GameProfile = true, Nagle = true,
-                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true;
+                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true, BoostMode = true, PciePower = true;
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
@@ -430,6 +430,8 @@ public class Booster {
         if (s.CpuMax) Tweak("SUB_PROCESSOR", "PROCTHROTTLEMIN", 100, "  Processor minimum state: 100% (no down-clock)", "CPU at full speed", log);
         if (s.WifiPower) Tweak(WifiSub, WifiSetting, 0, "  Wi-Fi card: power saving turned off", "Wi-Fi without power saving", log);
         if (s.UsbPower) Tweak("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0, "  USB selective suspend: off", "USB no suspend", log);
+        if (s.BoostMode) Tweak("SUB_PROCESSOR", "PERFBOOSTMODE", 2, "  Processor turbo: aggressive", "Aggressive turbo", log);
+        if (s.PciePower) Tweak("SUB_PCIEXPRESS", "ASPM", 0, "  PCI Express link power saving: off", "PCIe at full power", log);
         if (s.Timer && !timerRaised && Native.timeBeginPeriod(1) == 0) { timerRaised = true; log("  Timer resolution: 1 ms", 1); Active.Add("1 ms timer"); }
 
         if (!pc && s.GameMode) {
@@ -561,6 +563,37 @@ public class Booster {
         regSnaps.Clear();
         if (origPlan != null) { Sys.Run(Sys.PowerCfg, "/setactive " + origPlan); origPlan = null; }
         Active.Clear(); Running = false;
+    }
+
+    static void SetDword(RegistryKey root, string path, string name, int val) { try { using (var k = root.CreateSubKey(path)) k.SetValue(name, val, RegistryValueKind.DWord); } catch { } }
+    static void DelVal(RegistryKey root, string path, string name) { try { using (var k = root.OpenSubKey(path, true)) if (k != null) k.DeleteValue(name, false); } catch { } }
+
+    // Safety net: put every performance tweak BrainUp can apply back to Windows' default, even if a crash left one on.
+    // Does not touch privacy, DNS, hibernation, reserved storage or the cleanup. Stop any boost before calling it.
+    public static void ResetTweaks(Action<string, int> log) {
+        Sys.Run(Sys.PowerCfg, "/setactive SCHEME_BALANCED");
+        Native.SystemParametersInfo(4, 0, new[] { 6, 10, 1 }, 2);              // mouse acceleration back on (Windows default)
+        Native.SystemParametersInfo(0x1043, 0, (IntPtr)1, 2);                  // client-area animations back on
+        var ai = new Native.ANIMATIONINFO { cbSize = 8, iMinAnimate = 1 }; Native.SystemParametersInfo(0x49, 8, ref ai, 2);
+        SetDword(Registry.CurrentUser, ThemeKey, "EnableTransparency", 1); Native.BroadcastSettingChange("ImmersiveColorSet");
+        SetDword(Registry.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 1);
+        SetDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 1);
+        DelVal(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled");
+        using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true)) if (k != null) k.SetValue("AutoGameModeEnabled", 1, RegistryValueKind.DWord);
+        if (Sys.IsAdmin) {
+            DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff");
+            DelVal(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR");
+            DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");   // HAGS back to the driver default
+            SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", 20);
+            SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", 10);
+            SetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 2);
+            try {
+                using (var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", true))
+                    if (root != null) foreach (string g in root.GetSubKeyNames())
+                        using (var k = root.OpenSubKey(g, true)) if (k != null) { k.DeleteValue("TcpAckFrequency", false); k.DeleteValue("TCPNoDelay", false); }
+            } catch { }
+        }
+        log("  Tweaks reset to Windows defaults", 1);
     }
 
     void Pause(string[] services, string line, string chip, Action<string, int> log) {
