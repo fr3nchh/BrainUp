@@ -861,6 +861,16 @@ public class MainUi {
         SetStatus();
     }
 
+    // A setting changed while a boost is running: restart it so Stop reverts what was removed and
+    // Start re-applies what's still on. Does nothing when nothing is boosting (the change takes effect next boost).
+    void ReapplyBoost() {
+        if (!pcBooster.Running && game == null) return;
+        if (game != null) booster.Stop();
+        if (pcBooster.Running) { pcBooster.Stop(); pcBooster.Start(null, settings, Log); }
+        if (game != null) booster.Start(game, settings, Log);
+        SetStatus();
+    }
+
     // ---------- Windows startup ----------
     async void RefreshStartup() {
         var list = F<StackPanel>("StartupList"); list.Children.Clear();
@@ -970,13 +980,15 @@ public class MainUi {
             { "OptCoreParking", "CoreParking" }, { "OptGameMode", "GameMode" }, { "OptUpdates", "Updates" }, { "OptIndexing", "Indexing" },
             { "OptBackground", "Background" }, { "OptRam", "Ram" }, { "OptStandby", "Standby" }, { "OptMouseAccel", "MouseAccel" },
             { "OptStickyKeys", "StickyKeys" }, { "OptWinKey", "WinKey" }, { "OptWifiPower", "WifiPower" }, { "OptVisuals", "Visuals" },
-            { "OptGameProfile", "GameProfile" }, { "OptNagle", "Nagle" }, { "OptNotify", "Notify" } };
+            { "OptGameProfile", "GameProfile" }, { "OptNagle", "Nagle" }, { "OptNotify", "Notify" },
+            { "OptCpuMax", "CpuMax" }, { "OptTimer", "Timer" }, { "OptPowerThrottle", "PowerThrottle" }, { "OptGameDvr", "GameDvr" }, { "OptUsbPower", "UsbPower" } };
         foreach (var kv in map) {
             var cb = F<CheckBox>(kv.Key); var field = typeof(Settings).GetField(kv.Value); bool isAuto = kv.Value == "Auto";
             cb.IsChecked = (bool)field.GetValue(settings);
             RoutedEventHandler h = (s, e) => {
                 field.SetValue(settings, cb.IsChecked == true); settings.Save();
                 if (isAuto) { if (!settings.Auto && game != null) EndGame(); SetStatus(); }
+                else ReapplyBoost();   // apply or undo the change now if a boost is running
             };
             cb.Checked += h; cb.Unchecked += h;
         }
@@ -998,7 +1010,8 @@ public class MainUi {
         foreach (var sg in segs) {
             var rb = F<RadioButton>(sg.Item1); var field = typeof(Settings).GetField(sg.Item2); object val = sg.Item3;
             rb.IsChecked = field.GetValue(settings).Equals(val);
-            rb.Checked += (s, e) => { field.SetValue(settings, val); settings.Save(); if (game == null) Tb("PingSub").Text = PingLabel(); };
+            string reapplyFor = sg.Item2;
+            rb.Checked += (s, e) => { field.SetValue(settings, val); settings.Save(); if (game == null) Tb("PingSub").Text = PingLabel(); if (reapplyFor == "GamePriority") ReapplyBoost(); };
         }
 
         RefreshSlow();
@@ -1015,12 +1028,19 @@ public class MainUi {
         F<Button>("BtnResetSlow").Click += (s, e) => { settings.SlowApps = new List<string>(Settings.DefaultSlowApps); settings.Save(); RefreshSlow(); };
 
         var startup = F<CheckBox>("OptStartup");
-        if (!capture && Sys.RegValue(Registry.CurrentUser, RunKey, "GameBoost") != null)   // old name: keep launch-with-Windows, with the new .exe
-            using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) { k.DeleteValue("GameBoost", false); k.SetValue("BrainUp", "\"" + Sys.ExePath + "\" --tray"); }
+        string startCmd = "\"" + Sys.ExePath + "\"";   // opens the window at Windows startup (no --tray: the user chose to see it)
+        if (!capture) {
+            if (Sys.RegValue(Registry.CurrentUser, RunKey, "GameBoost") != null)   // old name: keep launch-with-Windows, with the new .exe
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) { k.DeleteValue("GameBoost", false); k.SetValue("BrainUp", startCmd); }
+            if (!settings.StartupDone) {   // first run: start with Windows by default; the user can turn it off right here
+                using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) k.SetValue("BrainUp", startCmd);
+                settings.StartupDone = true; settings.Save();
+            }
+        }
         startup.IsChecked = Sys.RegValue(Registry.CurrentUser, RunKey, "BrainUp") != null;
         RoutedEventHandler sh = (s, e) => {
             using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) {
-                if (startup.IsChecked == true) k.SetValue("BrainUp", "\"" + Sys.ExePath + "\" --tray");
+                if (startup.IsChecked == true) k.SetValue("BrainUp", startCmd);
                 else k.DeleteValue("BrainUp", false);
             }
         };
@@ -1182,9 +1202,15 @@ static class SelfTest {
             const string mm = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
             object sr = Sys.RegValue(Registry.LocalMachine, mm, "SystemResponsiveness"), nt = Sys.RegValue(Registry.LocalMachine, mm, "NetworkThrottlingIndex"),
                    ps = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation");
-            return string.Format("plan={0} mouse={1} stickykeys={2} anim={3}/{4} transparency={5} cores(current)={6} cores(perf)={7} profile={8}/{9}/{10}",
+            int pmin, pminDc, usb, usbDc;
+            Booster.ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out pmin, out pminDc);
+            Booster.ReadPower("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", out usb, out usbDc);
+            object dvr = Sys.RegValue(Registry.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled");
+            object pt = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff");
+            return string.Format("plan={0} mouse={1} stickykeys={2} anim={3}/{4} transparency={5} cores(current)={6} cores(perf)={7} profile={8}/{9}/{10} cpumin={11} usb={12} gamedvr={13} throttle={14}",
                 Sys.ActivePlan(), string.Join(",", m), st.dwFlags, anim, ai.iMinAnimate, tr, cores("SCHEME_CURRENT"), cores("SCHEME_MIN"),
-                sr == null ? "-" : sr.ToString(), nt == null ? "-" : nt.ToString(), ps == null ? "-" : ps.ToString());
+                sr == null ? "-" : sr.ToString(), nt == null ? "-" : nt.ToString(), ps == null ? "-" : ps.ToString(),
+                pmin, usb, dvr == null ? "-" : dvr.ToString(), pt == null ? "-" : pt.ToString());
         };
         // --force: for the test, turns on mouse acceleration and the Sticky Keys shortcut (without saving them),
         // to check that BrainUp turns them off then restores them; everything is returned to its original state at the end.

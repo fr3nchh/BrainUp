@@ -80,6 +80,9 @@ static class Native {
     [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandle(string name);
 
+    [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);   // raises the system timer resolution while the app holds it
+    [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
+
     [DllImport("dnsapi.dll")] public static extern bool DnsFlushResolverCache();
     [StructLayout(LayoutKind.Sequential)] public struct SHQUERYRBINFO { public int cbSize; public long i64Size, i64NumItems; }
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
@@ -173,11 +176,12 @@ public class Settings {
     // During a session
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
-                GameProfile = true, Nagle = true;
+                GameProfile = true, Nagle = true,
+                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true;
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
-    public bool Notify = true;
+    public bool Notify = true, StartupDone = false;   // StartupDone: first-run flag so launch-with-Windows is enabled once by default
     public string GamePriority = "High", PingTarget = "1.1.1.1";
     public int LagThreshold = 100;
     public List<string> Games = new List<string>();
@@ -388,7 +392,7 @@ public class Booster {
     readonly List<PowerTweak> tweaks = new List<PowerTweak>();
     readonly List<RegSnap> regSnaps = new List<RegSnap>();
     readonly KeyBlocker keys = new KeyBlocker();
-    bool gameModeChanged, clientAnimChanged, transparencyChanged;
+    bool gameModeChanged, clientAnimChanged, transparencyChanged, timerRaised;
     string origPlan; int[] mouseOrig; uint? stickyOrig, toggleOrig; int? minAnimOrig; object transparencyOrig;
     public readonly List<string> Active = new List<string>();
     public bool Running { get; private set; }
@@ -416,7 +420,10 @@ public class Booster {
             Active.Add("High performance");
         }
         if (s.CoreParking) Tweak("SUB_PROCESSOR", "CPMINCORES", 100, "  Processor cores: all active", "All cores active", log);
+        if (s.CpuMax) Tweak("SUB_PROCESSOR", "PROCTHROTTLEMIN", 100, "  Processor minimum state: 100% (no down-clock)", "CPU at full speed", log);
         if (s.WifiPower) Tweak(WifiSub, WifiSetting, 0, "  Wi-Fi card: power saving turned off", "Wi-Fi without power saving", log);
+        if (s.UsbPower) Tweak("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0, "  USB selective suspend: off", "USB no suspend", log);
+        if (s.Timer && !timerRaised && Native.timeBeginPeriod(1) == 0) { timerRaised = true; log("  Timer resolution: 1 ms", 1); Active.Add("1 ms timer"); }
 
         if (!pc && s.GameMode) {
             using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true))
@@ -425,6 +432,13 @@ public class Booster {
                     log("  Windows Game Mode: turned on", 1);
                 }
             Active.Add("Game Mode");
+        }
+
+        if (s.GameDvr) {   // the Xbox Game Bar's continuous background recording quietly costs FPS
+            RegSet(Registry.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 0);
+            RegSet(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0);
+            if (Sys.IsAdmin) RegSet(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0);
+            log("  Background game recording (Game DVR): off", 1); Active.Add("Game DVR off");
         }
 
         if (s.Background) {
@@ -459,6 +473,10 @@ public class Booster {
             if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexing and SysMain: paused", "Indexing paused", log);
             if (s.GameProfile) ApplyGameProfile(log);
             if (s.Nagle) ApplyNagle(log);
+            if (s.PowerThrottle) {
+                RegSet(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1);
+                log("  Windows power throttling: off", 1); Active.Add("Power throttling off");
+            }
         }
 
         if (!pc && s.MouseAccel) {
@@ -504,6 +522,7 @@ public class Booster {
 
     public void Stop() {
         keys.Stop();
+        if (timerRaised) { Native.timeEndPeriod(1); timerRaised = false; }
         if (mouseOrig != null) { Native.SystemParametersInfo(4, 0, mouseOrig, 2); mouseOrig = null; }
         if (stickyOrig != null) { RestoreHotkey(0x3B, stickyOrig.Value); stickyOrig = null; }
         if (toggleOrig != null) { RestoreHotkey(0x35, toggleOrig.Value); toggleOrig = null; }

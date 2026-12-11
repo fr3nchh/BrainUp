@@ -581,7 +581,7 @@
       <ScrollViewer x:Name="PageSettings" Style="{StaticResource Page}">
         <StackPanel MaxWidth="780" HorizontalAlignment="Left">
           <TextBlock Text="Settings" Style="{StaticResource H1}"/>
-          <TextBlock Text="Everything BrainUp changes goes back the way it was at the end of the session, or when you turn off the PC boost. A change here applies at the next boost." Style="{StaticResource Lead}"/>
+          <TextBlock Text="Everything BrainUp changes goes back the way it was at the end of the session, or when you turn off the PC boost. A change here takes effect right away while a boost is running, otherwise at the next boost." Style="{StaticResource Lead}"/>
 
           <Border Style="{StaticResource Card}">
             <StackPanel>
@@ -598,6 +598,18 @@
               </CheckBox>
               <CheckBox x:Name="OptCoreParking" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Keep all processor cores awake"/><TextBlock Text="Windows puts cores to sleep to save energy and takes time to wake them. They all stay active." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptCpuMax" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Run the processor at full speed"/><TextBlock Text="Holds the minimum processor state at 100%, so it never down-clocks and there's no wake-up delay." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptTimer" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Raise the timer resolution to 1 ms"/><TextBlock Text="Windows wakes up more often, so timing and input feel more responsive. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptPowerThrottle" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Turn off power throttling"/><TextBlock Text="Windows stops slowing down apps it thinks are in the background. Administrator." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptGameDvr" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Turn off background game recording"/><TextBlock Text="The Xbox Game Bar's non-stop recording (Game DVR) is turned off: it quietly costs FPS. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
               <CheckBox x:Name="OptGameMode" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Turn on Windows Game Mode"/><TextBlock Text="If it's off, it's turned on for the duration of the session." Style="{StaticResource Note}"/></StackPanel>
@@ -644,8 +656,11 @@
               <CheckBox x:Name="OptStickyKeys" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Block the Sticky Keys popup"/><TextBlock Text="No more popup pulling you out of the game when you press Shift five times." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
-              <CheckBox x:Name="OptWinKey" Style="{StaticResource Toggle}">
+              <CheckBox x:Name="OptWinKey" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Block the Windows key in game"/><TextBlock Text="No more accidental trips back to the desktop. It works again as soon as you switch windows." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptUsbPower" Style="{StaticResource Toggle}">
+                <StackPanel><TextBlock Text="Stop USB devices from sleeping"/><TextBlock Text="Turns off USB selective suspend, so your mouse and keyboard never power down between inputs." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
             </StackPanel>
           </Border>
