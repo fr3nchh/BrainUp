@@ -216,7 +216,9 @@ public class Settings {
             else if (v is List<string>) lines.Add(f.Name + "=" + string.Join("|", (List<string>)v));
             else lines.Add(f.Name + "=" + v);
         }
-        File.WriteAllLines(FilePath, lines);
+        string tmp = FilePath + ".tmp";   // write then swap: a crash mid-write can't leave a half-written settings.ini
+        File.WriteAllLines(tmp, lines);
+        if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
     }
 }
 

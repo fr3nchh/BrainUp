@@ -11,6 +11,7 @@ December 11, 2026
     - Turn off background game recording (Xbox Game Bar / Game DVR), which quietly costs FPS. Restored at the end.
     - Stop USB devices from sleeping (USB selective suspend off), so the mouse and keyboard never power down between inputs.
 - Checked every button in the app: none were broken. The buttons that looked inactive are the administrator-only features, greyed until you restart BrainUp as administrator.
+- Robustness: settings are now saved atomically (written to a temporary file, then swapped in), so a crash during a save can no longer wipe your settings and games list.
 
 December 8, 2026
 - Site: the brain now always turns, even when Windows has animations turned off (common on school/work PCs, which set "reduced motion" in the browser). Before, the brain was drawn once and froze. It now spins at full speed in every case; only the page's other small animations still follow the "reduced motion" setting.
