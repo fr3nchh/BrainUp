@@ -565,6 +565,37 @@ public class Booster {
         Active.Clear(); Running = false;
     }
 
+    static void SetDword(RegistryKey root, string path, string name, int val) { try { using (var k = root.CreateSubKey(path)) k.SetValue(name, val, RegistryValueKind.DWord); } catch { } }
+    static void DelVal(RegistryKey root, string path, string name) { try { using (var k = root.OpenSubKey(path, true)) if (k != null) k.DeleteValue(name, false); } catch { } }
+
+    // Safety net: put every performance tweak BrainUp can apply back to Windows' default, even if a crash left one on.
+    // Does not touch privacy, DNS, hibernation, reserved storage or the cleanup. Stop any boost before calling it.
+    public static void ResetTweaks(Action<string, int> log) {
+        Sys.Run(Sys.PowerCfg, "/setactive SCHEME_BALANCED");
+        Native.SystemParametersInfo(4, 0, new[] { 6, 10, 1 }, 2);              // mouse acceleration back on (Windows default)
+        Native.SystemParametersInfo(0x1043, 0, (IntPtr)1, 2);                  // client-area animations back on
+        var ai = new Native.ANIMATIONINFO { cbSize = 8, iMinAnimate = 1 }; Native.SystemParametersInfo(0x49, 8, ref ai, 2);
+        SetDword(Registry.CurrentUser, ThemeKey, "EnableTransparency", 1); Native.BroadcastSettingChange("ImmersiveColorSet");
+        SetDword(Registry.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 1);
+        SetDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 1);
+        DelVal(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled");
+        using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true)) if (k != null) k.SetValue("AutoGameModeEnabled", 1, RegistryValueKind.DWord);
+        if (Sys.IsAdmin) {
+            DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff");
+            DelVal(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR");
+            DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");   // HAGS back to the driver default
+            SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", 20);
+            SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", 10);
+            SetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 2);
+            try {
+                using (var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", true))
+                    if (root != null) foreach (string g in root.GetSubKeyNames())
+                        using (var k = root.OpenSubKey(g, true)) if (k != null) { k.DeleteValue("TcpAckFrequency", false); k.DeleteValue("TCPNoDelay", false); }
+            } catch { }
+        }
+        log("  Tweaks reset to Windows defaults", 1);
+    }
+
     void Pause(string[] services, string line, string chip, Action<string, int> log) {
         int n = 0;
         foreach (string name in services) {

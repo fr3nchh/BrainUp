@@ -253,7 +253,7 @@ public class MainUi {
         foreach (string hw in new[] { Hardware.Cpu(), Hardware.Gpu(), Hardware.Ram(), Hardware.Board(), Hardware.Windows() })
             chips.Children.Add(new Border { Background = Hex("#231C17"), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 8),
                                             Child = new TextBlock { Text = hw, Foreground = Ash, FontSize = 12.5 } });
-        RefreshCheckup(); RefreshClean(); RefreshBin(); RefreshDisk(); RefreshScore(); RefreshTemps();
+        RefreshCheckup(); RefreshClean(); RefreshBin(); RefreshDisk(); RefreshDriveHealth(); RefreshScore(); RefreshTemps();
         if (settings.PcBoost && !capture) StartPcBoost();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -601,6 +601,27 @@ public class MainUi {
         Tb("DiskSub").Text = string.Format(Sys.Fr, "{0:0} GB free of {1:0} GB", d.AvailableFreeSpace / 1073741824.0, d.TotalSize / 1073741824.0);
         var bar = F<Border>("DiskBar"); var parent = (FrameworkElement)bar.Parent;
         bar.Width = parent.ActualWidth * used / 100; bar.Background = used > 90 ? Hex("#E06C5A") : Warn;
+    }
+
+    async void RefreshDriveHealth() {
+        var drives = await Task.Run(() => Disks.All());
+        var list = F<StackPanel>("DriveHealthList"); list.Children.Clear();
+        if (drives.Count == 0) { Tb("DriveHealthSummary").Text = "Couldn't read the drives on this PC."; return; }
+        int bad = drives.Count(d => !string.Equals(d.Health, "Healthy", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(d.Health));
+        Tb("DriveHealthSummary").Text = bad == 0 ? "Every drive reports healthy." : bad + (bad > 1 ? " drives need attention." : " drive needs attention.");
+        foreach (var d in drives) {
+            var bits = new List<string>();
+            string media = d.Media == "4" ? "SSD" : d.Media == "3" ? "HDD" : d.Media;
+            if (!string.IsNullOrWhiteSpace(media) && media != "Unspecified") bits.Add(media);
+            if (d.WearPct > 0) bits.Add(d.WearPct + "% worn");
+            if (d.TempC > 0) bits.Add(d.TempC + " °C");
+            if (d.PowerOnHours > 0) bits.Add(string.Format(Sys.Fr, "{0:n0} h on", d.PowerOnHours));
+            bool ok = string.Equals(d.Health, "Healthy", StringComparison.OrdinalIgnoreCase);
+            list.Children.Add(new TextBlock {
+                Text = d.Name + "   " + (string.IsNullOrWhiteSpace(d.Health) ? "?" : d.Health) + (bits.Count > 0 ? "   —   " + string.Join(" · ", bits) : ""),
+                Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = ok ? Text : Hex("#E06C5A")
+            });
+        }
     }
 
     // ---------- Disk space: hibernation + reserved storage ----------
@@ -1087,6 +1108,15 @@ public class MainUi {
                 Process.Start(new ProcessStartInfo(Sys.ExePath, "--relaunch") { UseShellExecute = true, Verb = "runas" });
                 Quit();
             } catch (Win32Exception) { }   // the user declined the Windows prompt
+        };
+        F<Button>("BtnReset").Click += (s, e) => {
+            if (MessageBox.Show(win, "Put every performance tweak back to how Windows ships?\n\nThis stops any active boost and undoes BrainUp's tweaks: power plan, turbo, cores, game settings, animations, mouse, GPU scheduling and network. It does NOT touch your privacy choices, DNS, hibernation or the cleanup. You can switch the tweaks back on anytime.",
+                                "Reset to Windows defaults", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+            if (game != null) EndGame();
+            if (pcBooster.Running) StopPcBoost();
+            Booster.ResetTweaks(Log);
+            Status("Everything put back to Windows defaults. Restart the PC to finish resetting GPU scheduling.");
+            RefreshHags(); RefreshScore(); SetStatus();
         };
     }
 

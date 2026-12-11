@@ -107,6 +107,29 @@ static class Temps {
     }
 }
 
+// ---------- Drive health (SMART) ----------
+public struct DriveHealth { public string Name, Media, Health; public int TempC, WearPct, PowerOnHours; }
+
+static class Disks {
+    static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
+
+    // What each physical disk reports about itself. HealthStatus needs no admin; wear and temperature often do.
+    public static List<DriveHealth> All() {
+        var r = new List<DriveHealth>();
+        const string script = "Get-PhysicalDisk | ForEach-Object { $c = $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; ($_.FriendlyName,$_.MediaType,$_.HealthStatus,$c.Temperature,$c.Wear,$c.PowerOnHours) -join '|' }";
+        foreach (var line in Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"" + script + "\"").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
+            var p = line.Split('|'); if (p.Length < 3 || string.IsNullOrWhiteSpace(p[0])) continue;
+            var h = new DriveHealth { Name = p[0].Trim(), Media = p[1].Trim(), Health = p[2].Trim() };
+            int n;
+            if (p.Length > 3 && int.TryParse(p[3].Trim(), out n)) h.TempC = n;
+            if (p.Length > 4 && int.TryParse(p[4].Trim(), out n)) h.WearPct = n;
+            if (p.Length > 5 && int.TryParse(p[5].Trim(), out n)) h.PowerOnHours = n;
+            r.Add(h);
+        }
+        return r;
+    }
+}
+
 // ---------- PC score ----------
 public class ScorePart { public string Name, Hint; public int Value; }
 
