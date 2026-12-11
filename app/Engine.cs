@@ -177,7 +177,7 @@ public class Settings {
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
                 GameProfile = true, Nagle = true,
-                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true;
+                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true, BoostMode = true, PciePower = true;
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
@@ -430,6 +430,8 @@ public class Booster {
         if (s.CpuMax) Tweak("SUB_PROCESSOR", "PROCTHROTTLEMIN", 100, "  Processor minimum state: 100% (no down-clock)", "CPU at full speed", log);
         if (s.WifiPower) Tweak(WifiSub, WifiSetting, 0, "  Wi-Fi card: power saving turned off", "Wi-Fi without power saving", log);
         if (s.UsbPower) Tweak("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0, "  USB selective suspend: off", "USB no suspend", log);
+        if (s.BoostMode) Tweak("SUB_PROCESSOR", "PERFBOOSTMODE", 2, "  Processor turbo: aggressive", "Aggressive turbo", log);
+        if (s.PciePower) Tweak("SUB_PCIEXPRESS", "ASPM", 0, "  PCI Express link power saving: off", "PCIe at full power", log);
         if (s.Timer && !timerRaised && Native.timeBeginPeriod(1) == 0) { timerRaised = true; log("  Timer resolution: 1 ms", 1); Active.Add("1 ms timer"); }
 
         if (!pc && s.GameMode) {

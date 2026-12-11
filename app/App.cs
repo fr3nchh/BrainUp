@@ -1001,7 +1001,7 @@ public class MainUi {
             { "OptStickyKeys", "StickyKeys" }, { "OptWinKey", "WinKey" }, { "OptWifiPower", "WifiPower" }, { "OptVisuals", "Visuals" },
             { "OptGameProfile", "GameProfile" }, { "OptNagle", "Nagle" }, { "OptNotify", "Notify" },
             { "OptCpuMax", "CpuMax" }, { "OptTimer", "Timer" }, { "OptPowerThrottle", "PowerThrottle" }, { "OptGameDvr", "GameDvr" }, { "OptUsbPower", "UsbPower" },
-            { "OptMaxPlan", "MaxPlan" }, { "OptBgApps", "BgApps" } };
+            { "OptMaxPlan", "MaxPlan" }, { "OptBgApps", "BgApps" }, { "OptBoostMode", "BoostMode" }, { "OptPciePower", "PciePower" } };
         foreach (var kv in map) {
             var cb = F<CheckBox>(kv.Key); var field = typeof(Settings).GetField(kv.Value); bool isAuto = kv.Value == "Auto";
             cb.IsChecked = (bool)field.GetValue(settings);

@@ -614,6 +614,12 @@
               <CheckBox x:Name="OptCpuMax" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Run the processor at full speed"/><TextBlock Text="Holds the minimum processor state at 100%, so it never down-clocks and there's no wake-up delay." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
+              <CheckBox x:Name="OptBoostMode" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Make the turbo aggressive"/><TextBlock Text="The processor reaches its turbo frequencies sooner instead of waiting. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptPciePower" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Keep the PCI Express link at full power"/><TextBlock Text="Stops Windows from power-saving the link to the graphics card and SSD, which can add tiny latency. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
               <CheckBox x:Name="OptTimer" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Raise the timer resolution to 1 ms"/><TextBlock Text="Windows wakes up more often, so timing and input feel more responsive. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
