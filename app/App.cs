@@ -546,6 +546,15 @@ public class MainUi {
             if (n > 0) Log("  Privacy: " + n + " settings turned off", 1);
             RefreshPrivacy(); RefreshScore();
         };
+        var hags = F<Button>("BtnHags");
+        hags.IsEnabled = Sys.IsAdmin; RefreshHags();
+        hags.Click += (s, e) => {
+            bool on = HagsOn();
+            try { using (var k = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers")) k.SetValue("HwSchMode", on ? 1 : 2, RegistryValueKind.DWord); } catch { }
+            Status("GPU scheduling turned " + (on ? "off" : "on") + " — restart the PC to apply.");
+            Log("  Hardware GPU scheduling " + (on ? "turned off" : "turned on") + " (restart needed)", 1);
+            RefreshHags(); RefreshScore();
+        };
     }
 
     async void RefreshBin() {
@@ -610,6 +619,16 @@ public class MainUi {
     static bool HiberOn() {
         var v = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled");
         return v is int && (int)v != 0;
+    }
+    static bool HagsOn() {
+        return 2.Equals(Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode"));
+    }
+    void RefreshHags() {
+        bool on = HagsOn();
+        F<Button>("BtnHags").Content = on ? "Turn off" : "Turn on";
+        Tb("HagsInfo").Text = (Sys.IsAdmin ? "" : "Needs administrator rights (see Settings). ")
+            + "Lets the graphics card run its own scheduler; can shave a little latency on recent GPUs. "
+            + (on ? "On now" : "Off now") + " — takes effect after a restart.";
     }
     static bool ReservedOn() {
         string o = Sys.Run(Dism, "/Online /Get-ReservedStorageState");
@@ -981,7 +1000,8 @@ public class MainUi {
             { "OptBackground", "Background" }, { "OptRam", "Ram" }, { "OptStandby", "Standby" }, { "OptMouseAccel", "MouseAccel" },
             { "OptStickyKeys", "StickyKeys" }, { "OptWinKey", "WinKey" }, { "OptWifiPower", "WifiPower" }, { "OptVisuals", "Visuals" },
             { "OptGameProfile", "GameProfile" }, { "OptNagle", "Nagle" }, { "OptNotify", "Notify" },
-            { "OptCpuMax", "CpuMax" }, { "OptTimer", "Timer" }, { "OptPowerThrottle", "PowerThrottle" }, { "OptGameDvr", "GameDvr" }, { "OptUsbPower", "UsbPower" } };
+            { "OptCpuMax", "CpuMax" }, { "OptTimer", "Timer" }, { "OptPowerThrottle", "PowerThrottle" }, { "OptGameDvr", "GameDvr" }, { "OptUsbPower", "UsbPower" },
+            { "OptMaxPlan", "MaxPlan" }, { "OptBgApps", "BgApps" } };
         foreach (var kv in map) {
             var cb = F<CheckBox>(kv.Key); var field = typeof(Settings).GetField(kv.Value); bool isAuto = kv.Value == "Auto";
             cb.IsChecked = (bool)field.GetValue(settings);
