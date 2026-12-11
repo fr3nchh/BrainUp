@@ -12,7 +12,8 @@ December 11, 2026
     - Stop USB devices from sleeping (USB selective suspend off), so the mouse and keyboard never power down between inputs.
 - Checked every button in the app: none were broken. The buttons that looked inactive are the administrator-only features, greyed until you restart BrainUp as administrator.
 - Robustness: settings are now saved atomically (written to a temporary file, then swapped in), so a crash during a save can no longer wipe your settings and games list.
-
+- More optimizations (reversible, during a boost): switch to Windows' hidden 'Ultimate Performance' power plan, and stop Store apps (Weather, Mail, Xbox...) from running in the background. Both are turned on by default and go back to normal when the boost ends.
+- New option on the Windows page: turn hardware-accelerated GPU scheduling on or off. It can lower latency on recent graphics cards; it needs administrator rights and a restart to take effect.
 December 8, 2026
 - Site: the brain now always turns, even when Windows has animations turned off (common on school/work PCs, which set "reduced motion" in the browser). Before, the brain was drawn once and froze. It now spins at full speed in every case; only the page's other small animations still follow the "reduced motion" setting.
 - New logo: the app icon, the window and taskbar icon, and the site's browser-tab icon (favicon) are now the digit-brain instead of the amber lightning bolt. It is built from a snapshot of the app's own 3D brain (app/brain-logo.png); make_icon.ps1 rebuilds the icon from it.

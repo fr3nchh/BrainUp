@@ -499,6 +499,15 @@
           </Border>
           <Border Style="{StaticResource Card}" Margin="0,14,0,0">
             <StackPanel>
+              <Grid>
+                <TextBlock Text="Graphics card scheduling" Style="{StaticResource H2}"/>
+                <Button x:Name="BtnHags" Content="Turn on" Style="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+              </Grid>
+              <TextBlock x:Name="HagsInfo" Text="" Style="{StaticResource Note}" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
               <TextBlock Text="Preinstalled apps" Style="{StaticResource H2}"/>
               <TextBlock Text="Apps that ship with Windows and most gamers don't use. They're uninstalled for your account and reinstall from the Microsoft Store if you change your mind. The Xbox apps aren't in the list: your games need them." Style="{StaticResource Note}" Margin="0,0,0,14"/>
               <TextBlock x:Name="BloatSummary" Text="Looking for apps…" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,10"/>
@@ -596,6 +605,9 @@
               <CheckBox x:Name="OptPlan" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Switch to high performance"/><TextBlock Text="No more power saving that throttles the processor." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
+              <CheckBox x:Name="OptMaxPlan" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Use the maximum performance power plan"/><TextBlock Text="Switches to Windows' hidden 'Ultimate Performance' plan during the boost (created once if needed). Your usual plan comes back at the end." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
               <CheckBox x:Name="OptCoreParking" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Keep all processor cores awake"/><TextBlock Text="Windows puts cores to sleep to save energy and takes time to wake them. They all stay active." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
@@ -634,6 +646,9 @@
               </CheckBox>
               <CheckBox x:Name="OptStandby" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Clear standby memory"/><TextBlock Text="At the start of the boost, then whenever free memory drops below 15%. Reduces stutter in games that load a lot. Administrator." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptBgApps" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Stop Windows apps running in the background"/><TextBlock Text="Store apps (Weather, Mail, Xbox…) stop working in the background during the boost. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
               <CheckBox x:Name="OptBackground" Style="{StaticResource Toggle}" Margin="0,0,0,12">
                 <StackPanel><TextBlock Text="Slow down background apps"/><TextBlock Text="The apps in this list fall behind the game. Discord isn't in it, for your voice chat." Style="{StaticResource Note}"/></StackPanel>

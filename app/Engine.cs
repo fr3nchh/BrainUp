@@ -177,12 +177,12 @@ public class Settings {
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
                 GameProfile = true, Nagle = true,
-                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true;
+                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true;
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
     public bool Notify = true, StartupDone = false;   // StartupDone: first-run flag so launch-with-Windows is enabled once by default
-    public string GamePriority = "High", PingTarget = "1.1.1.1";
+    public string GamePriority = "High", PingTarget = "1.1.1.1", MaxPlanGuid = "";   // GUID of the Ultimate Performance plan once created
     public int LagThreshold = 100;
     public List<string> Games = new List<string>();
     public List<string> SlowApps = new List<string>(DefaultSlowApps);
@@ -415,11 +415,16 @@ public class Booster {
             string cur = Sys.ActivePlan(); int minAc, minDc;
             // A plan that already keeps the processor at 100% (Ultimate Performance, OEM plan…) is kept as-is.
             bool already = ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out minAc, out minDc) && minAc >= 100;
-            if (cur != null && !already && !cur.Equals(HighPerf, StringComparison.OrdinalIgnoreCase)) {
+            string max;
+            if (already) log("  Power plan: already set for performance", 1);   // an Ultimate/OEM plan already holds the CPU at 100%: leave it
+            else if (s.MaxPlan && (max = UltimatePlan(s)) != null && cur != null && !cur.Equals(max, StringComparison.OrdinalIgnoreCase)) {
+                origPlan = cur; Sys.Run(Sys.PowerCfg, "/setactive " + max);
+                log("  Power plan: maximum performance", 1);
+            } else if (cur != null && !cur.Equals(HighPerf, StringComparison.OrdinalIgnoreCase)) {
                 origPlan = cur; Sys.Run(Sys.PowerCfg, "/setactive SCHEME_MIN");
                 log("  Power plan: high performance", 1);
             } else log("  Power plan: already set for performance", 1);
-            Active.Add("High performance");
+            Active.Add(s.MaxPlan ? "Maximum performance" : "High performance");
         }
         if (s.CoreParking) Tweak("SUB_PROCESSOR", "CPMINCORES", 100, "  Processor cores: all active", "All cores active", log);
         if (s.CpuMax) Tweak("SUB_PROCESSOR", "PROCTHROTTLEMIN", 100, "  Processor minimum state: 100% (no down-clock)", "CPU at full speed", log);
@@ -441,6 +446,11 @@ public class Booster {
             RegSet(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0);
             if (Sys.IsAdmin) RegSet(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0);
             log("  Background game recording (Game DVR): off", 1); Active.Add("Game DVR off");
+        }
+
+        if (s.BgApps) {   // Store (UWP) apps that keep working in the background: Weather, Mail, Xbox…
+            RegSet(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1);
+            log("  Background Windows apps: turned off", 1); Active.Add("Background apps off");
         }
 
         if (s.Background) {
@@ -609,6 +619,19 @@ public class Booster {
         RegSet(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 0x26);
         log("  Windows 'game' profile: foreground priority, network not throttled", 1);
         Active.Add("Game profile");
+    }
+
+    // The "Ultimate Performance" plan is hidden on most PCs. Use the built-in one if present, otherwise the
+    // copy we made before, otherwise duplicate it once and remember its GUID (so we don't pile up copies).
+    static string UltimatePlan(Settings s) {
+        const string baseGuid = "e9a42b02-d5df-448d-aa00-03f14749eb61";
+        string list = Sys.Run(Sys.PowerCfg, "/list");
+        if (list.IndexOf(baseGuid, StringComparison.OrdinalIgnoreCase) >= 0) return baseGuid;
+        if (!string.IsNullOrEmpty(s.MaxPlanGuid) && list.IndexOf(s.MaxPlanGuid, StringComparison.OrdinalIgnoreCase) >= 0) return s.MaxPlanGuid;
+        var m = Regex.Match(Sys.Run(Sys.PowerCfg, "-duplicatescheme " + baseGuid), @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        if (!m.Success) return null;
+        s.MaxPlanGuid = m.Value; s.Save();
+        return m.Value;
     }
 
     // Turns off Nagle's algorithm on the network adapter(s) that reach the internet: less latency in game.
