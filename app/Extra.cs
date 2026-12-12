@@ -108,7 +108,14 @@ static class Temps {
 }
 
 // ---------- Drive health (SMART) ----------
-public struct DriveHealth { public string Name, Media, Health; public int TempC, WearPct, PowerOnHours; }
+public struct DriveHealth {
+    public string Name, Media, Health; public int TempC, WearPct, PowerOnHours;
+    // Worth a warning: reports not-healthy, or (when readable) worn past 80% or running hot.
+    public bool Bad { get {
+        return (!string.IsNullOrWhiteSpace(Health) && !string.Equals(Health, "Healthy", StringComparison.OrdinalIgnoreCase))
+            || WearPct >= 80 || TempC >= 70;
+    } }
+}
 
 static class Disks {
     static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
