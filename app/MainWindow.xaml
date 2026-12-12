@@ -550,6 +550,14 @@
           </Border>
           <Border Style="{StaticResource Card}" Margin="0,14,0,0">
             <StackPanel>
+              <TextBlock Text="Latency to major servers" Style="{StaticResource H2}"/>
+              <TextBlock Text="A quick ping to several big networks (Cloudflare, Google, Quad9, OpenDNS). Lower is better: under 40 ms is great, over 90 ms you'll feel it in fast games." Style="{StaticResource Note}" Margin="0,0,0,12"/>
+              <Button x:Name="BtnLatency" Content="Test latency" Style="{StaticResource Small}" HorizontalAlignment="Left"/>
+              <StackPanel x:Name="LatencyList" Margin="0,14,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <StackPanel>
               <Grid>
                 <TextBlock Text="Live ping" Style="{StaticResource H2}"/>
                 <TextBlock x:Name="NetLive" Style="{StaticResource Note}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0"/>

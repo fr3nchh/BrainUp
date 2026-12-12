@@ -209,7 +209,8 @@ public class MainUi {
     readonly Spark cpuSpark, ramSpark, pingSpark, netSpark;
 
     Process game; DateTime gameStart; List<int> samples = new List<int>(); DateTime lastAlert = DateTime.MinValue;
-    long lastIdle, lastKernel, lastUser; int tick; bool pinging, analyzing, quitting, trayHinted;
+    long lastIdle, lastKernel, lastUser; int tick; bool pinging, analyzing, quitting, trayHinted, driveHintShown, latencyBusy, pendingReset;
+    DateTime pcBoostStart;
     long binBytes;
     WinForms.NotifyIcon tray;
     readonly List<int> recentPings = new List<int>();      // for the network score
@@ -242,7 +243,7 @@ public class MainUi {
         WireNav(); WireSettings(); WireTools();
         win.SourceInitialized += (s, e) => { int on = 1; Native.DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 20, ref on, 4); };   // dark title bar
         win.Closing += OnClosing;
-        Application.Current.SessionEnding += (s, e) => { booster.Stop(); pcBooster.Stop(); };
+        Application.Current.SessionEnding += (s, e) => { booster.Stop(); pcBooster.Stop(); UpdateBoostLock(); };
 
         Tb("AdminText").Text = Sys.IsAdmin ? "Administrator mode: all optimizations are active."
                                            : "Without administrator rights: three options are inactive (see Settings).";
@@ -254,6 +255,8 @@ public class MainUi {
             chips.Children.Add(new Border { Background = Hex("#231C17"), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 8),
                                             Child = new TextBlock { Text = hw, Foreground = Ash, FontSize = 12.5 } });
         RefreshCheckup(); RefreshClean(); RefreshBin(); RefreshDisk(); RefreshDriveHealth(); RefreshScore(); RefreshTemps();
+        // A boost marker left from a run that didn't shut down cleanly (and no always-on PC boost): offer to undo tweaks left on.
+        if (!capture && !settings.PcBoost && File.Exists(BoostLockPath)) { pendingReset = true; try { File.Delete(BoostLockPath); } catch { } }
         if (settings.PcBoost && !capture) StartPcBoost();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -352,7 +355,7 @@ public class MainUi {
         game = p; gameStart = DateTime.Now; samples = new List<int>();
         Log(string.Format("[{0:HH:mm}] Game detected: {1}", gameStart, p.ProcessName), 1);
         booster.Start(p, settings, Log);
-        SetStatus();
+        UpdateBoostLock(); SetStatus();
         TrayTip("Boost on", Games.Pretty(p.ProcessName) + ": Windows is tuned for your game.");
         RunAnalysis(true);
     }
@@ -367,6 +370,7 @@ public class MainUi {
         booster.Stop();
         Log("  Settings restored.", 0);
         game.Dispose(); game = null;
+        UpdateBoostLock();
         Tb("PingSub").Text = PingLabel();
         SetStatus(); RefreshCheckup();
     }
@@ -439,6 +443,7 @@ public class MainUi {
             Go("Net"); RunAnalysis(false);
         };
         F<Button>("BtnAnalyze").Click += (s, e) => RunAnalysis(false);
+        F<Button>("BtnLatency").Click += (s, e) => RunLatency();
         F<Button>("BtnRescore").Click += (s, e) => { RefreshCheckup(); RefreshScore(); };
         F<Button>("BtnReanalyze").Click += (s, e) => RefreshAdvisor();
 
@@ -607,8 +612,9 @@ public class MainUi {
         var drives = await Task.Run(() => Disks.All());
         var list = F<StackPanel>("DriveHealthList"); list.Children.Clear();
         if (drives.Count == 0) { Tb("DriveHealthSummary").Text = "Couldn't read the drives on this PC."; return; }
-        int bad = drives.Count(d => !string.Equals(d.Health, "Healthy", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(d.Health));
+        int bad = drives.Count(d => d.Bad);
         Tb("DriveHealthSummary").Text = bad == 0 ? "Every drive reports healthy." : bad + (bad > 1 ? " drives need attention." : " drive needs attention.");
+        if (bad > 0 && !driveHintShown) { driveHintShown = true; TrayTip("Check your drives", bad + (bad > 1 ? " drives report" : " drive reports") + " a problem, high wear or heat. See the Cleanup page."); }
         foreach (var d in drives) {
             var bits = new List<string>();
             string media = d.Media == "4" ? "SSD" : d.Media == "3" ? "HDD" : d.Media;
@@ -616,10 +622,9 @@ public class MainUi {
             if (d.WearPct > 0) bits.Add(d.WearPct + "% worn");
             if (d.TempC > 0) bits.Add(d.TempC + " °C");
             if (d.PowerOnHours > 0) bits.Add(string.Format(Sys.Fr, "{0:n0} h on", d.PowerOnHours));
-            bool ok = string.Equals(d.Health, "Healthy", StringComparison.OrdinalIgnoreCase);
             list.Children.Add(new TextBlock {
                 Text = d.Name + "   " + (string.IsNullOrWhiteSpace(d.Health) ? "?" : d.Health) + (bits.Count > 0 ? "   —   " + string.Join(" · ", bits) : ""),
-                Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = ok ? Text : Hex("#E06C5A")
+                Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = d.Bad ? Hex("#E06C5A") : Text
             });
         }
     }
@@ -886,9 +891,10 @@ public class MainUi {
         if (pcBooster.Running) return;
         if (game != null) booster.Stop();
         Log(string.Format("[{0:HH:mm}] Boost of the whole PC", DateTime.Now), 1);
+        pcBoostStart = DateTime.Now;
         pcBooster.Start(null, settings, Log);
         if (game != null) booster.Start(game, settings, Log);
-        SetStatus();
+        UpdateBoostLock(); SetStatus();
         TrayTip("PC boosted", "Windows is tuned for performance. Turn off the switch to restore everything.");
     }
 
@@ -896,9 +902,20 @@ public class MainUi {
         if (!pcBooster.Running) return;
         if (game != null) booster.Stop();
         pcBooster.Stop();
+        if (pcBoostStart != default(DateTime))   // keep it in the History journal
+            History.Add(new Session { Game = "Whole-PC boost", Start = pcBoostStart, Minutes = Math.Round((DateTime.Now - pcBoostStart).TotalMinutes, 1) });
         Log(string.Format("[{0:HH:mm}] PC boost turned off: settings restored.", DateTime.Now), 0);
         if (game != null) booster.Start(game, settings, Log);
-        SetStatus();
+        UpdateBoostLock(); SetStatus();
+    }
+
+    // A marker on disk while any boost is live, so a launch after a crash can offer to undo tweaks left on.
+    static string BoostLockPath { get { return System.IO.Path.Combine(App.DataDir, "boost.active"); } }
+    void UpdateBoostLock() {
+        try {
+            if (pcBooster.Running || game != null) File.WriteAllText(BoostLockPath, "");
+            else if (File.Exists(BoostLockPath)) File.Delete(BoostLockPath);
+        } catch { }
     }
 
     // A setting changed while a boost is running: restart it so Stop reverts what was removed and
@@ -961,6 +978,27 @@ public class MainUi {
         Tb("NetBusy").Text = "Last analysis at " + DateTime.Now.ToString("HH:mm");
         F<Button>("BtnAnalyze").IsEnabled = true;
         analyzing = false;
+    }
+
+    // Reliable anycast hosts that answer ICMP: a quick read of your latency to several major networks.
+    static readonly KeyValuePair<string, string>[] LatencyHosts = {
+        new KeyValuePair<string, string>("Cloudflare", "1.1.1.1"), new KeyValuePair<string, string>("Google", "8.8.8.8"),
+        new KeyValuePair<string, string>("Quad9", "9.9.9.9"), new KeyValuePair<string, string>("OpenDNS", "208.67.222.222") };
+
+    async void RunLatency() {
+        if (latencyBusy) return;
+        latencyBusy = true;
+        var btn = F<Button>("BtnLatency"); btn.IsEnabled = false; btn.Content = "Testing…";
+        var results = await Task.Run(() => LatencyHosts.Select(h => new KeyValuePair<string, PingStats>(h.Key, PingStats.Of(Net.PingMany(h.Value, 5)))).ToList());
+        var panel = F<StackPanel>("LatencyList"); panel.Children.Clear();
+        foreach (var r in results) {
+            var st = r.Value;
+            panel.Children.Add(new TextBlock {
+                Text = st.Has ? r.Key + ": " + st.Avg + " ms" + (st.Jitter > 0 ? "  (±" + st.Jitter + " ms)" : "") + (st.Loss > 0 ? "  " + st.Loss + "% loss" : "") : r.Key + ": no reply",
+                Margin = new Thickness(0, 0, 0, 6), Foreground = !st.Has ? Ash : st.Avg < 40 ? Ok : st.Avg < 90 ? Warn : Hex("#E06C5A")
+            });
+        }
+        btn.Content = "Test latency"; btn.IsEnabled = true; latencyBusy = false;
     }
 
     UIElement AdviceRow(string text, bool ok) {
@@ -1112,12 +1150,16 @@ public class MainUi {
         F<Button>("BtnReset").Click += (s, e) => {
             if (MessageBox.Show(win, "Put every performance tweak back to how Windows ships?\n\nThis stops any active boost and undoes BrainUp's tweaks: power plan, turbo, cores, game settings, animations, mouse, GPU scheduling and network. It does NOT touch your privacy choices, DNS, hibernation or the cleanup. You can switch the tweaks back on anytime.",
                                 "Reset to Windows defaults", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
-            if (game != null) EndGame();
-            if (pcBooster.Running) StopPcBoost();
-            Booster.ResetTweaks(Log);
-            Status("Everything put back to Windows defaults. Restart the PC to finish resetting GPU scheduling.");
-            RefreshHags(); RefreshScore(); SetStatus();
+            DoReset();
         };
+    }
+
+    void DoReset() {
+        if (game != null) EndGame();
+        if (pcBooster.Running) StopPcBoost();
+        Booster.ResetTweaks(Log);
+        Status("Everything put back to Windows defaults. Restart the PC to finish resetting GPU scheduling.");
+        RefreshHags(); RefreshScore(); SetStatus();
     }
 
     void RefreshSlow() {
@@ -1156,6 +1198,11 @@ public class MainUi {
         win.Show();
         if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal;
         win.Activate();
+        if (pendingReset) {
+            pendingReset = false;
+            if (MessageBox.Show(win, "BrainUp didn't shut down cleanly last time while a boost was on, so some performance tweaks may still be applied.\n\nPut them back to Windows defaults now? (This won't touch your privacy, DNS or cleanup choices.)",
+                                "A boost was left on", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) DoReset();
+        }
     }
 
     void OnClosing(object sender, CancelEventArgs e) {
@@ -1167,7 +1214,7 @@ public class MainUi {
     public void Quit() {
         quitting = true;
         if (game != null) EndGame();
-        booster.Stop(); pcBooster.Stop();
+        booster.Stop(); pcBooster.Stop(); UpdateBoostLock();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         App.ReleaseInstance();   // a newer version that's waiting can start right away
         Application.Current.Shutdown();
