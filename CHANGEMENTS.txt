@@ -2,6 +2,7 @@ What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
 December 12, 2026
+- Start with Windows as administrator: turn on "Launch BrainUp with Windows" while running as administrator and BrainUp registers a sign-in task that starts it elevated with no UAC prompt - every option is active from the moment you log in. Turning it off removes the task. Setting it up needs administrator once (use "Restart as administrator").
 - Drive health warnings: a drive is now flagged in red (with a one-time notification) not only when it reports a problem, but also when an SSD is worn past 80% or a drive runs at 70 C or hotter - so you can act before it fails.
 - Recover from a crash: if BrainUp closes unexpectedly while a boost is on, the next launch offers to put the tweaks back to Windows defaults, so nothing stays applied without you knowing.
 - Latency test: a new button on the Network page pings several major networks (Cloudflare, Google, Quad9, OpenDNS) and shows your latency to each - a quick read of your connection's quality.

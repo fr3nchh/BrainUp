@@ -753,7 +753,7 @@
             <StackPanel>
               <TextBlock Text="The app" Style="{StaticResource H2}"/>
               <CheckBox x:Name="OptStartup" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Launch BrainUp with Windows"/><TextBlock Text="It starts quietly near the clock, ready for your next session." Style="{StaticResource Note}"/></StackPanel>
+                <StackPanel><TextBlock Text="Launch BrainUp with Windows"/><TextBlock x:Name="StartupInfo" Text="It starts quietly near the clock, ready for your next session." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
               <CheckBox x:Name="OptNotify" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Notifications"/><TextBlock Text="A message near the clock when the boost starts." Style="{StaticResource Note}"/></StackPanel>
