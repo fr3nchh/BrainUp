@@ -1108,20 +1108,25 @@ public class MainUi {
 
         var startup = F<CheckBox>("OptStartup");
         string startCmd = "\"" + Sys.ExePath + "\"";   // opens the window at Windows startup (no --tray: the user chose to see it)
+        Action<bool> runKey = on => { try { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) { if (on) k.SetValue("BrainUp", startCmd); else k.DeleteValue("BrainUp", false); } } catch { } };
+        Func<bool> runKeyOn = () => Sys.RegValue(Registry.CurrentUser, RunKey, "BrainUp") != null;
         if (!capture) {
             if (Sys.RegValue(Registry.CurrentUser, RunKey, "GameBoost") != null)   // old name: keep launch-with-Windows, with the new .exe
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) { k.DeleteValue("GameBoost", false); k.SetValue("BrainUp", startCmd); }
-            if (!settings.StartupDone) {   // first run: start with Windows by default; the user can turn it off right here
-                using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) k.SetValue("BrainUp", startCmd);
-                settings.StartupDone = true; settings.Save();
-            }
+            if (!settings.StartupDone) { runKey(true); settings.StartupDone = true; settings.Save(); }   // first run: start with Windows by default
         }
-        startup.IsChecked = Sys.RegValue(Registry.CurrentUser, RunKey, "BrainUp") != null;
+        Action startupNote = () => Tb("StartupInfo").Text = AutoStart.TaskExists()
+            ? "Starts with Windows as administrator — no prompt, all options active."
+            : runKeyOn() ? "Starts with Windows. For administrator mode, restart as administrator (below), then turn this on again."
+                         : "It starts quietly near the clock, ready for your next session.";
+        startup.IsChecked = AutoStart.TaskExists() || runKeyOn();
+        startupNote();
         RoutedEventHandler sh = (s, e) => {
-            using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) {
-                if (startup.IsChecked == true) k.SetValue("BrainUp", startCmd);
-                else k.DeleteValue("BrainUp", false);
-            }
+            bool on = startup.IsChecked == true;
+            if (on && Sys.IsAdmin) { if (AutoStart.CreateTask()) runKey(false); }   // elevated auto-start; drop the plain run-key so it doesn't launch twice
+            else if (on) runKey(true);                                               // not admin: plain start (the note says how to make it admin)
+            else { AutoStart.DeleteTask(); runKey(false); }
+            startupNote();
         };
         startup.Checked += sh; startup.Unchecked += sh;
 

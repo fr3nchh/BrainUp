@@ -794,6 +794,22 @@ static class StartupApps {
     }
 }
 
+// "Launch with Windows as administrator": a logon scheduled task that runs BrainUp elevated with no UAC prompt.
+// Creating or deleting the task needs admin; checking whether it exists does not.
+static class AutoStart {
+    const string Task = "BrainUp";
+    static string Schtasks { get { return Path.Combine(Environment.SystemDirectory, "schtasks.exe"); } }
+
+    public static bool TaskExists() { Sys.Run(Schtasks, "/Query /TN \"" + Task + "\""); return Sys.LastExit == 0; }
+
+    public static bool CreateTask() {   // admin only; /RL HIGHEST = runs elevated, /SC ONLOGON = at sign-in
+        Sys.Run(Schtasks, "/Create /F /RL HIGHEST /SC ONLOGON /TN \"" + Task + "\" /TR \"\\\"" + Sys.ExePath + "\\\"\"");
+        return Sys.LastExit == 0;
+    }
+
+    public static void DeleteTask() { if (TaskExists()) Sys.Run(Schtasks, "/Delete /F /TN \"" + Task + "\""); }
+}
+
 public class Session {
     public string Game; public DateTime Start; public double Minutes; public int Ping = -1, PingMax = -1, Loss = -1;
 }
