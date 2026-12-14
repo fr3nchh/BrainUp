@@ -312,16 +312,25 @@ static class Net {
 
     static long Received() { return Connected().Sum(n => n.GetIPv4Statistics().BytesReceived); }
 
+    // Is the active (gateway-bearing) connection wireless? Interface type is reliable with no permission;
+    // netsh below needs Location on + admin and silently fails otherwise, which used to be misread as "Cable".
+    public static bool IsWireless() {
+        return Connected().Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
+    }
+
     public static NetResult Analyze(string target) {
         var r = new NetResult();
+        r.Wifi = IsWireless();
         string wl = ""; try { wl = Sys.Run(Sys.Netsh, "wlan show interfaces"); } catch { }
-        r.Wifi = ReadWifi(wl, out r.Signal, out r.Band, out r.Channel);
-        if (r.Wifi) {
+        bool details = ReadWifi(wl, out r.Signal, out r.Band, out r.Channel);
+        if (r.Wifi && details) {
             r.Line(string.Format("  Wi-Fi: signal {0}% | band {1} | channel {2}", r.Signal, r.Band, r.Channel));
             if (r.Signal < 70) r.Warn("Weak signal: move closer to the router or switch to an Ethernet cable.");
             if (Regex.IsMatch(r.Band, @"2[.,]4")) r.Warn("You're on 2.4 GHz: connect to the 5 GHz network (less latency).");
             try { r.Neighbours = Neighbours(Sys.Run(Sys.Netsh, "wlan show networks mode=bssid"), r.Channel); } catch { }
             if (r.Neighbours >= 3) r.Warn(string.Format("{0} other Wi-Fi networks are on your channel {1}: change the channel in your router's interface.", r.Neighbours, r.Channel));
+        } else if (r.Wifi) {
+            r.Line("  Wi-Fi (turn on Location and run as admin to see signal, band and channel)");
         } else {
             r.Line("  Network: Ethernet cable");
         }

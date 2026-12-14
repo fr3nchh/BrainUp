@@ -1,6 +1,9 @@
 What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
+December 14, 2026
+- Fixed a wrong "Cable" reading on the Network page: BrainUp used to decide Wi-Fi vs cable only from the Wi-Fi signal command, which Windows 11 blocks unless Location is on (and often needs administrator). When it was blocked, the app wrongly showed "Cable" even on Wi-Fi. It now reads the connection type straight from the network adapter (reliable, no permission needed), and only uses the signal command for the extra details (signal %, band, channel). On Wi-Fi with Location off, it shows "Wi-Fi" and tells you to turn on Location and run as administrator to see those details.
+
 December 12, 2026
 - Start with Windows as administrator: turn on "Launch BrainUp with Windows" while running as administrator and BrainUp registers a sign-in task that starts it elevated with no UAC prompt - every option is active from the moment you log in. Turning it off removes the task. Setting it up needs administrator once (use "Restart as administrator").
 - Drive health warnings: a drive is now flagged in red (with a one-time notification) not only when it reports a problem, but also when an SSD is worn past 80% or a drive runs at 70 C or hotter - so you can act before it fails.

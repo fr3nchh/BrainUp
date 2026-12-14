@@ -963,8 +963,10 @@ public class MainUi {
         F<Button>("BtnAnalyze").IsEnabled = false; Tb("NetBusy").Text = "Analyzing, about ten seconds…";
         string target = settings.PingTarget;
         NetResult r = await Task.Run(() => Net.Analyze(target));
-        Tb("NetSignal").Text = r.Wifi ? "Wi-Fi " + r.Signal + " %" : "Cable";
-        Tb("NetBand").Text = r.Wifi ? r.Band + ", channel " + r.Channel + (r.Neighbours > 0 ? ", " + r.Neighbours + " neighbouring networks on it" : "") : "Ethernet: the most stable connection";
+        Tb("NetSignal").Text = !r.Wifi ? "Cable" : r.Signal > 0 ? "Wi-Fi " + r.Signal + " %" : "Wi-Fi";
+        Tb("NetBand").Text = !r.Wifi ? "Ethernet: the most stable connection"
+            : r.Signal > 0 ? r.Band + ", channel " + r.Channel + (r.Neighbours > 0 ? ", " + r.Neighbours + " neighbouring networks on it" : "")
+            : "Signal details need Location on + admin";
         Tb("NetBox").Text = r.Box != null && r.Box.Has ? r.Box.Avg + " ms" : "–";
         Tb("NetInternet").Text = r.Internet.Has ? r.Internet.Avg + " ms" : "–";
         Tb("NetJitter").Text = r.Internet.Has ? r.Internet.Jitter + " ms" : "–";
