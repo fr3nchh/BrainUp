@@ -833,9 +833,14 @@ public class MainUi {
             put(r, 3, new TextBlock { Text = g.Cpu.ToString("0.0", Sys.Fr) + " %", VerticalAlignment = VerticalAlignment.Center, Foreground = g.Cpu > 20 ? Warn : Text });
             if (!g.Protected) {
                 var acts = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                var slow = new Button { Content = "Slow down", Style = (Style)win.FindResource("Small"), Margin = new Thickness(0, 0, 8, 0),
-                                        ToolTip = "Falls behind the other apps until it closes." };
-                slow.Click += (s, e) => { int n = ProcWatch.Lower(g); Log("  " + g.Display + " slowed down (" + n + " processes)", 1); };
+                var slow = new Button { Content = g.Slowed ? "Slowed" : "Slow down", Foreground = g.Slowed ? Ok : Text, Style = (Style)win.FindResource("Small"), Margin = new Thickness(0, 0, 8, 0),
+                                        ToolTip = g.Slowed ? "Click to put it back to normal." : "The other apps get the processor first, until it closes. Its memory doesn't change." };
+                slow.Click += (s, e) => {   // the list doesn't refresh under the mouse: show the result on the button itself
+                    bool on = !g.Slowed; int n = ProcWatch.SetSlow(g, on);
+                    if (n == 0) { slow.Content = "Refused"; slow.Foreground = Warn; slow.ToolTip = "Windows or an anti-cheat protects this app: its priority can't be changed."; Log("  " + g.Display + ": priority can't be changed (protected app)", 2); return; }
+                    g.Slowed = on; slow.Content = on ? "Slowed" : "Slow down"; slow.Foreground = on ? Ok : Text;
+                    Log("  " + g.Display + (on ? " slowed down (" : " back to normal (") + n + " processes)", 1);
+                };
                 var kill = new Button { Content = "Close", Style = (Style)win.FindResource("Small") };
                 kill.Click += (s, e) => {
                     if (MessageBox.Show(win, "Close " + g.Display + " (" + g.Count + " processes)?\n\nAnything unsaved in this app will be lost.",
@@ -1279,6 +1284,12 @@ static class SelfTest {
         var task = new System.Xml.XmlDocument(); task.LoadXml(AdminTask.Xml(@"C:\A & B\BrainUp.exe", "PC\\me"));
         check(task.GetElementsByTagName("Command")[0].InnerText == @"C:\A & B\BrainUp.exe", "AdminTask.Xml");
         check(AdminTask.IsNewer(Sys.ExePath, @"C:\missing\BrainUp.exe") && !AdminTask.IsNewer(Sys.ExePath, Sys.ExePath), "AdminTask.IsNewer");
+        using (var ping = Process.Start(new ProcessStartInfo("ping.exe", "-n 20 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })) {
+            var g = new ProcGroup(); g.Ids.Add(ping.Id);
+            bool slowed = ProcWatch.SetSlow(g, true) == 1 && ping.PriorityClass == ProcessPriorityClass.BelowNormal && new ProcWatch().Sample().Any(x => x.Ids.Contains(ping.Id) && x.Slowed);
+            ping.Refresh(); check(slowed && ProcWatch.SetSlow(g, false) == 1 && ping.PriorityClass == ProcessPriorityClass.Normal, "ProcWatch.SetSlow");
+            ping.Kill();
+        }
         check(!Net.ReadWifi("Aucune interface sans fil", out sig, out band, out ch), "ReadWifi no Wi-Fi");
         check(Net.Neighbours("    Canal : 6\r\n    Canal : 11\r\n    Canal : 6\r\n    Channel : 6\r\n", 6) == 2, "Neighbours");
         var p = PingStats.Of(new[] { 10, 20, -1, 30 });

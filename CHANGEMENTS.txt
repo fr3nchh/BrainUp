@@ -7,6 +7,7 @@ December 22, 2026
 - Fixed: BrainUp could fail to reopen its window when launched normally while already running as administrator.
 - Pause unneeded Windows services: during a boost, BrainUp now also pauses telemetry, compatibility scans, link tracking, the Windows AI host, health reports, offline maps and media sharing, then restarts the ones it stopped (needs administrator, on by default). Security, network, audio, Bluetooth, printing, fan and RGB services are never touched.
 - Close apps when a game starts (off by default): the apps in the "Slow down background apps" list are asked to close normally, so they can offer to save. Steam and game launchers stay open.
+- Fixed: on the Processes page, "Slow down" gave no sign that it had worked. The button now turns into a green "Slowed" (click again to put the app back to normal), or "Refused" when Windows or an anti-cheat protects the app.
 - Fixed: a paused service that was still stopping when the boost ended could stay off until the next restart. BrainUp now waits for it before restarting it.
 
 December 14, 2026

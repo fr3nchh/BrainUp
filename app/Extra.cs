@@ -336,7 +336,7 @@ static class Bloatware {
 }
 
 // ---------- Processes ----------
-public class ProcGroup { public string Name, Display, Why; public int Count; public long Memory; public double Cpu; public bool Protected; public List<int> Ids = new List<int>(); }
+public class ProcGroup { public string Name, Display, Why; public int Count; public long Memory; public double Cpu; public bool Protected, Slowed; public DateTime Oldest = DateTime.MaxValue; public List<int> Ids = new List<int>(); }
 
 public class ProcWatch {
     // These processes keep Windows running: we don't offer to close them.
@@ -364,6 +364,8 @@ public class ProcWatch {
                 try {
                     var t = p.TotalProcessorTime; seen[p.Id] = t; TimeSpan before;
                     if (lastTime != DateTime.MinValue && lastCpu.TryGetValue(p.Id, out before)) g.Cpu += 100 * (t - before).TotalMilliseconds / span;
+                    // The app's first process decides: browsers change the priority of their tabs on their own.
+                    if (p.StartTime < g.Oldest) { g.Oldest = p.StartTime; var pr = p.PriorityClass; g.Slowed = pr == ProcessPriorityClass.BelowNormal || pr == ProcessPriorityClass.Idle; }
                 } catch { }
             } catch { } finally { p.Dispose(); }
         }
@@ -390,9 +392,10 @@ public class ProcWatch {
         return n;
     }
 
-    public static int Lower(ProcGroup g) {
+    // Lowers the app's priority, or puts it back to normal. Returns how many processes accepted (0: protected, e.g. by an anti-cheat).
+    public static int SetSlow(ProcGroup g, bool slow) {
         int n = 0;
-        foreach (int id in g.Ids) { try { using (var p = Process.GetProcessById(id)) { p.PriorityClass = ProcessPriorityClass.BelowNormal; n++; } } catch { } }
+        foreach (int id in g.Ids) { try { using (var p = Process.GetProcessById(id)) { p.PriorityClass = slow ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal; n++; } } catch { } }
         return n;
     }
 }
