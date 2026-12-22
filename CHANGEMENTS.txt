@@ -2,6 +2,9 @@ What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
 December 22, 2026
+- Always opens as administrator: the first time you open BrainUp, Windows asks for permission; accept, and every later launch (double-click or with Windows) is elevated with no prompt. BrainUp keeps a copy in Program Files, which other programs can't modify, and a scheduled task named "BrainUp" opens that copy. It replaces the sign-in task from December 12. "Launch BrainUp with Windows" is now a simple on/off.
+- Updates: opening a newer BrainUp.exe makes Windows ask for permission once, then the copy in Program Files is updated. To remove everything, quit BrainUp, turn off "Launch BrainUp with Windows", then delete the BrainUp folder in Program Files and the "BrainUp" task in Task Scheduler.
+- Fixed: BrainUp could fail to reopen its window when launched normally while already running as administrator.
 - Pause unneeded Windows services: during a boost, BrainUp now also pauses telemetry, compatibility scans, link tracking, the Windows AI host, health reports, offline maps and media sharing, then restarts the ones it stopped (needs administrator, on by default). Security, network, audio, Bluetooth, printing, fan and RGB services are never touched.
 - Close apps when a game starts (off by default): the apps in the "Slow down background apps" list are asked to close normally, so they can offer to save. Steam and game launchers stay open.
 - Fixed: a paused service that was still stopping when the boost ended could stay off until the next restart. BrainUp now waits for it before restarting it.

@@ -25,6 +25,7 @@ namespace BrainUp {
 public static class App {
     public static string DataDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BrainUp");
     static Mutex mutex;
+    static EventWaitHandle adminMark;   // exists while the open BrainUp is elevated
 
     [STAThread]
     static int Main(string[] args) {
@@ -56,17 +57,19 @@ public static class App {
         if (args.Contains("--brainshot")) { Splash.Snapshot(args[Array.IndexOf(args, "--brainshot") + 1], 4); return 0; }
 
         bool first, solo = args.Contains("--solo");   // --solo: test launch, alongside the open BrainUp
+        // Before the mutex: a normal launch can't open the one held by an elevated BrainUp. --elevated: came from the task, never hand over again.
+        if (!solo && !capture && !Sys.IsAdmin && !args.Contains("--elevated") && AdminTask.Launch()) return 0;
         mutex = new Mutex(!solo, solo ? "GameBoost.App.Solo" : "GameBoost.App.Instance", out first);
         if (solo) { capture = false; first = true; }
         if (!first && args.Contains("--relaunch")) {
             try { first = mutex.WaitOne(8000); } catch (AbandonedMutexException) { first = true; }
         }
-        if (!first && !capture && OlderRunning()) {
-            // An older version is still running: ask it to close (it restores everything), then take its place.
+        if (!first && !capture && (OlderRunning() || (Sys.IsAdmin && !AdminRunning()))) {
+            // An older version, or one without administrator rights, is still running: ask it to close (it restores everything), then take its place.
             try { EventWaitHandle.OpenExisting("GameBoost.App.Quit").Set(); } catch { }
             try { first = mutex.WaitOne(10000); } catch (AbandonedMutexException) { first = true; }
             if (!first) {   // too old to close on its own
-                MessageBox.Show("An older version of BrainUp is still open.\n\nQuit it (right-click its icon near the clock, then Quit), then relaunch BrainUp.",
+                MessageBox.Show("Another BrainUp is still open.\n\nQuit it (right-click its icon near the clock, then Quit), then relaunch BrainUp.",
                                 "BrainUp", MessageBoxButton.OK, MessageBoxImage.Information);
                 return 0;
             }
@@ -77,6 +80,10 @@ public static class App {
             return 0;
         }
 
+        if (!solo && !capture && Sys.IsAdmin) {
+            adminMark = new EventWaitHandle(false, EventResetMode.ManualReset, "GameBoost.App.Admin");
+            AdminTask.Install();
+        }
         if (!capture && !args.Contains("--tray")) Splash.Start();   // the brain in digits, while the app gets ready
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         // The UI is created before app.Run(): without this, the "await"s would resume off the window thread.
@@ -101,6 +108,8 @@ public static class App {
     }
 
     public static void ReleaseInstance() { try { mutex.ReleaseMutex(); } catch { } }
+
+    static bool AdminRunning() { try { using (EventWaitHandle.OpenExisting("GameBoost.App.Admin")) return true; } catch { return false; } }
 
     // True if the already-open BrainUp comes from an .exe older than this one (after a rebuild or an update).
     static bool OlderRunning() {
@@ -198,7 +207,7 @@ public class Radar : FrameworkElement {
 
 public class MainUi {
     static readonly Brush Ash = Hex("#A39789"), Ok = Hex("#9FD1A9"), Warn = Hex("#F0B24A"), Text = Hex("#E8DDD0"), Rule = Hex("#2E251E");
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     readonly Window win;
     readonly Settings settings = Settings.Load();
@@ -1110,7 +1119,7 @@ public class MainUi {
         F<Button>("BtnResetSlow").Click += (s, e) => { settings.SlowApps = new List<string>(Settings.DefaultSlowApps); settings.Save(); RefreshSlow(); };
 
         var startup = F<CheckBox>("OptStartup");
-        string startCmd = "\"" + Sys.ExePath + "\"";   // opens the window at Windows startup (no --tray: the user chose to see it)
+        string startCmd = "\"" + (File.Exists(AdminTask.Installed) ? AdminTask.Installed : Sys.ExePath) + "\"";   // opens the window at Windows startup (no --tray: the user chose to see it)
         Action<bool> runKey = on => { try { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) { if (on) k.SetValue("BrainUp", startCmd); else k.DeleteValue("BrainUp", false); } } catch { } };
         Func<bool> runKeyOn = () => Sys.RegValue(Registry.CurrentUser, RunKey, "BrainUp") != null;
         if (!capture) {
@@ -1118,19 +1127,8 @@ public class MainUi {
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) { k.DeleteValue("GameBoost", false); k.SetValue("BrainUp", startCmd); }
             if (!settings.StartupDone) { runKey(true); settings.StartupDone = true; settings.Save(); }   // first run: start with Windows by default
         }
-        Action startupNote = () => Tb("StartupInfo").Text = AutoStart.TaskExists()
-            ? "Starts with Windows as administrator — no prompt, all options active."
-            : runKeyOn() ? "Starts with Windows. For administrator mode, restart as administrator (below), then turn this on again."
-                         : "It starts quietly near the clock, ready for your next session.";
-        startup.IsChecked = AutoStart.TaskExists() || runKeyOn();
-        startupNote();
-        RoutedEventHandler sh = (s, e) => {
-            bool on = startup.IsChecked == true;
-            if (on && Sys.IsAdmin) { if (AutoStart.CreateTask()) runKey(false); }   // elevated auto-start; drop the plain run-key so it doesn't launch twice
-            else if (on) runKey(true);                                               // not admin: plain start (the note says how to make it admin)
-            else { AutoStart.DeleteTask(); runKey(false); }
-            startupNote();
-        };
+        startup.IsChecked = runKeyOn();
+        RoutedEventHandler sh = (s, e) => runKey(startup.IsChecked == true);
         startup.Checked += sh; startup.Unchecked += sh;
 
         RefreshGames();
@@ -1145,8 +1143,9 @@ public class MainUi {
             if (sel != null) { settings.Games.Remove(sel); settings.Save(); RefreshGames(); }
         };
 
-        Tb("AdminInfo").Text = Sys.IsAdmin ? "BrainUp has administrator rights: all options are active."
-                                           : "Without administrator rights, BrainUp can't pause Windows Update and indexing, or clear standby memory. Everything else works normally.";
+        Tb("AdminInfo").Text = AdminTask.Error != null ? "BrainUp has administrator rights this time, but couldn't set itself up to always open this way: " + AdminTask.Error
+                             : Sys.IsAdmin ? "BrainUp has administrator rights: all options are active. From now on it opens this way every time, with no prompt."
+                                           : "Without administrator rights, BrainUp can't pause Windows Update and indexing, or clear standby memory. Everything else works normally. Restart it as administrator once: it then keeps a protected copy in Program Files and always opens as administrator.";
         F<Button>("BtnAdmin").Visibility = Sys.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
         F<Button>("BtnAdmin").Click += (s, e) => {
             try {
@@ -1277,6 +1276,9 @@ static class SelfTest {
         int sig, ch; string band;
         check(Net.ReadWifi("    SSID                   : Box\r\n    Bande                  : 2,4 GHz\r\n    Canal                  : 6\r\n    Signal                 : 58%\r\n", out sig, out band, out ch)
               && sig == 58 && band == "2,4 GHz" && ch == 6, "ReadWifi");
+        var task = new System.Xml.XmlDocument(); task.LoadXml(AdminTask.Xml(@"C:\A & B\BrainUp.exe", "PC\\me"));
+        check(task.GetElementsByTagName("Command")[0].InnerText == @"C:\A & B\BrainUp.exe", "AdminTask.Xml");
+        check(AdminTask.IsNewer(Sys.ExePath, @"C:\missing\BrainUp.exe") && !AdminTask.IsNewer(Sys.ExePath, Sys.ExePath), "AdminTask.IsNewer");
         check(!Net.ReadWifi("Aucune interface sans fil", out sig, out band, out ch), "ReadWifi no Wi-Fi");
         check(Net.Neighbours("    Canal : 6\r\n    Canal : 11\r\n    Canal : 6\r\n    Channel : 6\r\n", 6) == 2, "Neighbours");
         var p = PingStats.Of(new[] { 10, 20, -1, 30 });

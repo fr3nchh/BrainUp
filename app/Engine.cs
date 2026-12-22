@@ -182,7 +182,7 @@ public class Settings {
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
-    public bool Notify = true, StartupDone = false;   // StartupDone: first-run flag so launch-with-Windows is enabled once by default
+    public bool Notify = true, StartupDone = false, AdminAsked = false;   // AdminAsked: Windows' administrator prompt was shown once; StartupDone: first-run flag so launch-with-Windows is enabled once by default
     public string GamePriority = "High", PingTarget = "1.1.1.1", MaxPlanGuid = "";   // GUID of the Ultimate Performance plan once created
     public int LagThreshold = 100;
     public List<string> Games = new List<string>();
@@ -818,20 +818,64 @@ static class StartupApps {
     }
 }
 
-// "Launch with Windows as administrator": a logon scheduled task that runs BrainUp elevated with no UAC prompt.
-// Creating or deleting the task needs admin; checking whether it exists does not.
-static class AutoStart {
+// After one launch as administrator, a scheduled task lets every later launch be elevated with no Windows prompt.
+static class AdminTask {
     const string Task = "BrainUp";
     static string Schtasks { get { return Path.Combine(Environment.SystemDirectory, "schtasks.exe"); } }
 
-    public static bool TaskExists() { Sys.Run(Schtasks, "/Query /TN \"" + Task + "\""); return Sys.LastExit == 0; }
-
-    public static bool CreateTask() {   // admin only; /RL HIGHEST = runs elevated, /SC ONLOGON = at sign-in
-        Sys.Run(Schtasks, "/Create /F /RL HIGHEST /SC ONLOGON /TN \"" + Task + "\" /TR \"\\\"" + Sys.ExePath + "\\\"\"");
-        return Sys.LastExit == 0;
+    // XML rather than schtasks switches: those would stop the app after 72 h or on battery, lower its priority, and refuse a second launch.
+    public static string Xml(string exe, string user) {
+        return "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"
+            + "<Principals><Principal id=\"Author\"><UserId>" + System.Security.SecurityElement.Escape(user) + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
+            + "<Settings><MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
+            + "<AllowStartOnDemand>true</AllowStartOnDemand><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>5</Priority></Settings>"
+            + "<Actions Context=\"Author\"><Exec><Command>" + System.Security.SecurityElement.Escape(exe) + "</Command><Arguments>--elevated</Arguments></Exec></Actions></Task>";
     }
 
-    public static void DeleteTask() { if (TaskExists()) Sys.Run(Schtasks, "/Delete /F /TN \"" + Task + "\""); }
+    // The task only ever opens this copy: Program Files can't be written without administrator rights,
+    // so no other program can swap the exe and get elevated for free.
+    public static readonly string Installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BrainUp", "BrainUp.exe");
+    public static bool IsNewer(string exe, string installed) { return !File.Exists(installed) || File.GetLastWriteTimeUtc(exe) > File.GetLastWriteTimeUtc(installed); }
+
+    public static string Error;   // why Install() failed, shown in Settings
+
+    // Elevated launch: installs or updates the protected copy, and registers the task that opens it.
+    public static void Install() {
+        try {
+            string old = Sys.Run(Schtasks, "/Query /XML /TN \"" + Task + "\""); bool exists = Sys.LastExit == 0;
+            if (exists && Sys.ExePath.Equals(Installed, StringComparison.OrdinalIgnoreCase)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(Installed));
+            if (IsNewer(Sys.ExePath, Installed)) {
+                byte[] exe = File.ReadAllBytes(Sys.ExePath);   // not File.Copy: it would keep the "downloaded from the internet" mark
+                for (int i = 0; ; i++) {
+                    try { File.WriteAllBytes(Installed, exe); break; }
+                    catch (IOException) { if (i == 20) throw; System.Threading.Thread.Sleep(200); }   // the previous BrainUp is still closing
+                }
+                File.SetLastWriteTimeUtc(Installed, File.GetLastWriteTimeUtc(Sys.ExePath));
+            }
+            string file = Path.Combine(Path.GetDirectoryName(Installed), "task.xml");
+            File.WriteAllText(file, Xml(Installed, WindowsIdentity.GetCurrent().Name), Encoding.Unicode);
+            Sys.Run(Schtasks, "/Create /F /TN \"" + Task + "\" /XML \"" + file + "\""); bool ok = Sys.LastExit == 0;
+            File.Delete(file);
+            if (!ok) { Error = "Windows refused the scheduled task"; return; }
+            using (var k = Registry.CurrentUser.CreateSubKey(MainUi.RunKey))   // LogonTrigger: the previous version's task started BrainUp at sign-in
+                if (k.GetValue("BrainUp") != null || old.Contains("<LogonTrigger>")) k.SetValue("BrainUp", "\"" + Installed + "\"");
+        } catch (Exception e) { Error = e.Message; }   // BrainUp still opens, and tries again next time
+    }
+
+    // Normal launch: opens the elevated copy instead. False if there is none, and the app opens without administrator rights.
+    public static bool Launch() {
+        try {
+            if (!File.Exists(Installed)) {   // very first launch: ask once, never insist (the button in Settings stays)
+                var s = Settings.Load(); if (s.AdminAsked) return false;
+                s.AdminAsked = true; s.Save();
+            }
+            if (IsNewer(Sys.ExePath, Installed))   // first launch or update: Windows asks once, then Install() writes the copy
+                try { Process.Start(new ProcessStartInfo(Sys.ExePath) { UseShellExecute = true, Verb = "runas" }); return true; }
+                catch (System.ComponentModel.Win32Exception) { }   // declined: open the installed version, if any
+            Sys.Run(Schtasks, "/Run /TN \"" + Task + "\""); return Sys.LastExit == 0;
+        } catch { return false; }
+    }
 }
 
 public class Session {
