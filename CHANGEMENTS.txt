@@ -1,6 +1,11 @@
 What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
+December 22, 2026
+- Pause unneeded Windows services: during a boost, BrainUp now also pauses telemetry, compatibility scans, link tracking, the Windows AI host, health reports, offline maps and media sharing, then restarts the ones it stopped (needs administrator, on by default). Security, network, audio, Bluetooth, printing, fan and RGB services are never touched.
+- Close apps when a game starts (off by default): the apps in the "Slow down background apps" list are asked to close normally, so they can offer to save. Steam and game launchers stay open.
+- Fixed: a paused service that was still stopping when the boost ended could stay off until the next restart. BrainUp now waits for it before restarting it.
+
 December 14, 2026
 - Fixed a wrong "Cable" reading on the Network page: BrainUp used to decide Wi-Fi vs cable only from the Wi-Fi signal command, which Windows 11 blocks unless Location is on (and often needs administrator). When it was blocked, the app wrongly showed "Cable" even on Wi-Fi. It now reads the connection type straight from the network adapter (reliable, no permission needed), and only uses the signal command for the extra details (signal %, band, channel). On Wi-Fi with Location off, it shows "Wi-Fi" and tells you to turn on Location and run as administrator to see those details.
 

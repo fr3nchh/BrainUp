@@ -654,6 +654,9 @@
               <CheckBox x:Name="OptIndexing" Style="{StaticResource Toggle}" Margin="0,0,0,16">
                 <StackPanel><TextBlock Text="Pause indexing and SysMain"/><TextBlock Text="These two services read the disk in the background and can make games stutter. Administrator." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
+              <CheckBox x:Name="OptServices" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                <StackPanel><TextBlock Text="Pause unneeded Windows services"/><TextBlock Text="Telemetry, compatibility scans, link tracking, Windows AI features, health reports, offline maps and media sharing. Restarted at the end. Administrator." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
               <CheckBox x:Name="OptGameProfile" Style="{StaticResource Toggle}">
                 <StackPanel><TextBlock Text="Apply Windows' 'game' profile"/><TextBlock Text="Tells Windows to prioritize the foreground app and to stop throttling the network for multimedia tasks. Restored at the end. Administrator." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
@@ -674,6 +677,9 @@
               </CheckBox>
               <CheckBox x:Name="OptBackground" Style="{StaticResource Toggle}" Margin="0,0,0,12">
                 <StackPanel><TextBlock Text="Slow down background apps"/><TextBlock Text="The apps in this list fall behind the game. Discord isn't in it, for your voice chat." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="OptCloseApps" Style="{StaticResource Toggle}" Margin="0,0,0,12">
+                <StackPanel><TextBlock Text="Close these apps when a game starts"/><TextBlock Text="Fewer processes while you play. Each app is asked to close normally, so it can offer to save. Steam and game launchers stay open. Apps are not reopened afterward." Style="{StaticResource Note}"/></StackPanel>
               </CheckBox>
               <ListBox x:Name="SlowList" Height="130" Background="#130F0C" BorderBrush="#3A2F27" Foreground="#E8DDD0" Padding="4"/>
               <StackPanel Orientation="Horizontal" Margin="0,12,0,0">

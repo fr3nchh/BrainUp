@@ -177,7 +177,8 @@ public class Settings {
     public bool Auto = true, Priority = true, Plan = true, CoreParking = true, GameMode = true, Updates = true, Indexing = true,
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
                 GameProfile = true, Nagle = true,
-                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true, BoostMode = true, PciePower = true;
+                CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true, BoostMode = true, PciePower = true,
+                Services = true, CloseApps = false;
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
@@ -464,6 +465,14 @@ public class Booster {
             log("  Background Windows apps: turned off", 1); Active.Add("Background apps off");
         }
 
+        if (!pc && s.CloseApps) {   // asks the window to close, never kills: the app can still offer to save
+            var closed = new List<string>();
+            foreach (string name in s.SlowApps.Where(n => !Regex.IsMatch(n, "steam|launcher", RegexOptions.IgnoreCase)))   // the game may need its launcher
+                foreach (var p in Process.GetProcessesByName(name))
+                    using (p) { try { if (p.Id != gameId && p.CloseMainWindow()) closed.Add(name); } catch { } }
+            if (closed.Count > 0) { log("  Apps asked to close: " + string.Join(", ", closed.Distinct()), 1); Active.Add("Apps closed"); }
+        }
+
         if (s.Background) {
             foreach (string name in s.SlowApps)
                 foreach (var p in Process.GetProcessesByName(name)) {
@@ -494,6 +503,9 @@ public class Booster {
         if (Sys.IsAdmin) {
             if (s.Updates) Pause(new[] { "wuauserv", "BITS", "DoSvc" }, "  Windows Update and background downloads: paused", "Windows Update paused", log);
             if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexing and SysMain: paused", "Indexing paused", log);
+            // Telemetry, compatibility scans, link tracking, AI host, health reports, offline maps, media sharing. Nothing depends on them.
+            if (s.Services) Pause(new[] { "DiagTrack", "dmwappushservice", "InventorySvc", "PcaSvc", "TrkWks", "WSAIFabricSvc", "whesvc", "MapsBroker", "WMPNetworkSvc" },
+                "  Unneeded Windows services: paused", "Unneeded services paused", log);
             if (s.GameProfile) ApplyGameProfile(log);
             if (s.Nagle) ApplyNagle(log);
             if (s.PowerThrottle) {
@@ -557,7 +569,10 @@ public class Booster {
         }
         foreach (var l in lowered) { try { if (!l.Key.HasExited) l.Key.PriorityClass = l.Value; } catch { } l.Key.Dispose(); }
         lowered.Clear();
-        foreach (string name in stopped) { try { using (var sc = new ServiceController(name)) sc.Start(); } catch { } }
+        foreach (string name in stopped) { try { using (var sc = new ServiceController(name)) {
+            sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(3));   // Start fails while it is still stopping
+            sc.Start();
+        } } catch { } }
         stopped.Clear();
         if (gameModeChanged) {
             using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true)) if (k != null) k.SetValue("AutoGameModeEnabled", 0, RegistryValueKind.DWord);
