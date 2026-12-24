@@ -2,6 +2,9 @@ What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
 December 24, 2026
+- Fewer processes. Apps > Running now has a "Reduce processes" button: it lists the apps running without a window and closes the ones you pick. Only the apps of your slow-down list, update checkers and ASUS Armoury Crate are selected in advance; Windows, your games and apps with an open window are never listed.
+- New lasting setting on the Windows page, "Fewer Windows processes": Windows groups its services again instead of giving each one its own process. Needs a restart; turn it off to go back.
+- During a boost, the ASUS (ROG Live), Logitech and Adobe update services are paused too, then restarted.
 - The whole app is redesigned. New look (surgical green and brain pink), tabs at the top instead of the side menu, and the brain in digits at the center: click it to boost the PC. It turns pink while a boost is on. Below it, a live monitor for the processor, graphics card, memory, ping and disk. New icon to match.
 - Boost levels: Light (calm and cool, keeps your power plan), Balanced or Maximum, right on the Boost page. The detailed options are still in Settings; change one by hand and the level shows as custom.
 - Fewer pages: the AI Assistant, the score and the PC checkup are now one "Check-up" page. Processes, startup apps and preinstalled apps are together under "Apps". The result of each action shows at the bottom of the window, whatever the page.

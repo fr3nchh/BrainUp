@@ -374,7 +374,18 @@
           </WrapPanel>
           <StackPanel x:Name="PanelProc">
             <TextBlock x:Name="ProcSummary" Text="Reading the processes…" Style="{StaticResource H1}" FontSize="30"/>
-            <TextBlock Text="Slow an app down so it falls behind everything else, or close it if you're not using it. Windows processes can't be closed from here." Style="{StaticResource Lead}"/>
+            <TextBlock Text="Slow an app down so it falls behind everything else, or close it if you're not using it. Windows processes can't be closed from here." Style="{StaticResource Lead}" Margin="0,0,0,20"/>
+            <Button x:Name="BtnReduce" Content="Reduce processes" Style="{StaticResource Primary}" Margin="0,0,0,20"/>
+            <Border x:Name="ReduceCard" Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="Collapsed"><StackPanel>
+              <TextBlock x:Name="ReduceTitle" Style="{StaticResource H2}"/>
+              <TextBlock x:Name="ReduceNote" Style="{StaticResource Note}" Margin="0,0,0,16" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,22">
+                <Button x:Name="BtnReduceGo" Style="{StaticResource Primary}" Margin="0,0,10,0"/>
+                <Button x:Name="BtnReduceAll" Content="Select all" Style="{StaticResource Small}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                <Button x:Name="BtnReduceCancel" Content="Cancel" Style="{StaticResource Small}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <StackPanel x:Name="ReduceList"/>
+            </StackPanel></Border>
             <Border Style="{StaticResource Card}"><StackPanel><Grid x:Name="ProcHeader" Margin="0,0,0,8"/><StackPanel x:Name="ProcList"/></StackPanel></Border>
           </StackPanel>
           <StackPanel x:Name="PanelStartup" Visibility="Collapsed">

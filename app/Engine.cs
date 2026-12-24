@@ -586,8 +586,9 @@ public class Booster {
         if (Sys.IsAdmin) {
             if (s.Updates) Pause(new[] { "wuauserv", "BITS", "DoSvc" }, "  Windows Update and background downloads: paused", "Windows Update paused", log);
             if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexing and SysMain: paused", "Indexing paused", log);
-            // Telemetry, compatibility scans, link tracking, AI host, health reports, offline maps, media sharing. Nothing depends on them.
-            if (s.Services) Pause(new[] { "DiagTrack", "dmwappushservice", "InventorySvc", "PcaSvc", "TrkWks", "WSAIFabricSvc", "whesvc", "MapsBroker", "WMPNetworkSvc" },
+            // Telemetry, compatibility scans, link tracking, AI host, health reports, offline maps, media sharing, ASUS, Logitech and Adobe updaters. Nothing depends on them.
+            if (s.Services) Pause(new[] { "DiagTrack", "dmwappushservice", "InventorySvc", "PcaSvc", "TrkWks", "WSAIFabricSvc", "whesvc", "MapsBroker", "WMPNetworkSvc",
+                                        "ROG Live Service", "LGHUBUpdaterService", "AdobeARMservice" },
                 "  Unneeded Windows services: paused", "Unneeded services paused", log);
             if (s.GameProfile) ApplyGameProfile(log);
             if (s.Nagle) ApplyNagle(log);
@@ -743,6 +744,7 @@ public class Booster {
             DelVal(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR");
             DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");   // HAGS back to the driver default
             DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "GlobalTimerResolutionRequests");
+            SetDword(Registry.LocalMachine, Privacy.SplitKey, Privacy.SplitValue, Privacy.SplitDefault);
             SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", 20);
             SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", 10);
             SetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 2);

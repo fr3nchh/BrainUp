@@ -861,6 +861,52 @@ public class MainUi {
         }
     }
 
+    // Closes the apps that run without a window: you pick which ones.
+    List<Tuple<CheckBox, ProcGroup>> reduce = new List<Tuple<CheckBox, ProcGroup>>();
+    async Task ShowReduce() {
+        var btn = F<Button>("BtnReduce"); btn.IsEnabled = false;
+        var found = await Task.Run(() => ProcWatch.Background(settings.Games));
+        btn.IsEnabled = true;
+        var list = F<StackPanel>("ReduceList"); list.Children.Clear(); reduce.Clear();
+        foreach (var g in found.OrderByDescending(g => ProcWatch.SafeToClose(g.Name, settings.SlowApps, game != null)).ThenByDescending(g => g.Count)) {
+            var cb = new CheckBox {
+                Style = (Style)win.FindResource("Toggle"), IsChecked = ProcWatch.SafeToClose(g.Name, settings.SlowApps, game != null), Margin = new Thickness(0, 0, 0, 16),
+                Content = new StackPanel { Children = {
+                    new TextBlock { Text = g.Display, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = string.Format("{0}, {1} {2}, {3}", g.Name, g.Count, g.Count > 1 ? "processes" : "process", Sys.Size(g.Memory)), Style = (Style)win.FindResource("Note") } } }
+            };
+            cb.Checked += (s, e) => ReduceCount(); cb.Unchecked += (s, e) => ReduceCount();
+            list.Children.Add(cb); reduce.Add(Tuple.Create(cb, g));
+        }
+        Tb("ReduceTitle").Text = found.Count == 0 ? "Nothing to close" : "Apps running without a window";
+        Tb("ReduceNote").Text = found.Count == 0 ? "No app is running in the background without a window."
+            : "Unsaved work in them is lost, and they come back the next time you open them. The ones left off may run your sound, VPN, mouse or keyboard: turn them on only if you know them.";
+        F<Button>("BtnReduceGo").Visibility = F<Button>("BtnReduceAll").Visibility = found.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ReduceCount();
+        F<Border>("ReduceCard").Visibility = Visibility.Visible;
+    }
+
+    void ReduceCount() {
+        int n = reduce.Where(r => r.Item1.IsChecked == true).Sum(r => r.Item2.Count);
+        F<Button>("BtnReduceGo").Content = string.Format("Close {0} {1}", n, n == 1 ? "process" : "processes"); F<Button>("BtnReduceGo").IsEnabled = n > 0;
+    }
+
+    void WireReduce() {
+        F<Button>("BtnReduce").Click += async (s, e) => await ShowReduce();
+        F<Button>("BtnReduceAll").Click += (s, e) => { foreach (var r in reduce) r.Item1.IsChecked = true; };
+        F<Button>("BtnReduceCancel").Click += (s, e) => F<Border>("ReduceCard").Visibility = Visibility.Collapsed;
+        F<Button>("BtnReduceGo").Click += async (s, e) => {
+            var picks = reduce.Where(r => r.Item1.IsChecked == true).Select(r => r.Item2).ToList();
+            F<Border>("ReduceCard").Visibility = Visibility.Collapsed;
+            Func<int> count = () => { var all = System.Diagnostics.Process.GetProcesses(); foreach (var p in all) p.Dispose(); return all.Length; };
+            int before = count(), refused = 0, after = 0;
+            await Task.Run(() => { refused = picks.Count(g => ProcWatch.Kill(g) == 0); System.Threading.Thread.Sleep(1500); after = count(); });   // some apps restart themselves: count what is really gone
+            string line = string.Format("Processes: {0} before, {1} now", before, after) + (refused > 0 ? ". " + refused + " already closed or refused" : "");
+            Log("  " + line + " (" + string.Join(", ", picks.Select(g => g.Display)) + ")", 1); Status(line + ".");
+            RefreshProcs();
+        };
+    }
+
     // ---------- Windows: privacy, preinstalled apps ----------
     void RefreshWindows() { ShowTweaks("PerfList", Privacy.Performance); ShowTweaks("PrivacyList", Privacy.All); }
 
@@ -1102,7 +1148,7 @@ public class MainUi {
         new object[] { "OptsBack", "Eco", "Put them in efficiency mode", "They also get less energy, memory and disk. Like Task Manager's efficiency mode.", false },
         new object[] { "OptsBack", "CloseApps", "Close them when a game starts", "Asked to close normally, so they can offer to save. Launchers stay open, and nothing is reopened.", false },
         new object[] { "OptsBack", "BgApps", "Stop Store apps in the background", "Weather, Mail, Xbox and the like.", false },
-        new object[] { "OptsBack", "Services", "Pause unneeded services", "Telemetry, compatibility scans, link tracking, Windows AI, offline maps, media sharing.", true },
+        new object[] { "OptsBack", "Services", "Pause unneeded services", "Telemetry, compatibility scans, link tracking, Windows AI, offline maps, media sharing, and ASUS, Logitech and Adobe updaters.", true },
         new object[] { "OptsBack", "Updates", "Pause Windows Update", "And Windows' background downloads.", true },
         new object[] { "OptsBack", "Indexing", "Pause indexing and SysMain", "They read the disk in the background and can make games stutter.", true },
         new object[] { "OptsBack", "Ram", "Free memory when it runs low", "Below 20% free, and tells you which app is taking it.", false },
@@ -1142,6 +1188,7 @@ public class MainUi {
             };
         }
 
+        WireReduce();
         var pcT = F<System.Windows.Controls.Primitives.ToggleButton>("PcToggle");
         pcT.IsChecked = settings.PcBoost;
         RoutedEventHandler ph = (s, e) => {
@@ -1303,6 +1350,7 @@ public class MainUi {
             await Task.Delay(page == "Bloat" || page == "IA" ? 7000 : 1800); Snap(page);
         }
         F<ScrollViewer>("PageSettings").ScrollToEnd(); await Task.Delay(500); Snap("Settings2");
+        Go("Proc"); await ShowReduce(); await Task.Delay(500); Snap("Reduce");
         F<ScrollViewer>("PageClean").ScrollToEnd();
         Go("Home");
         Log("[21:04] Game detected: VALORANT-Win64-Shipping", 1);
@@ -1349,6 +1397,11 @@ static class SelfTest {
             var g = new ProcGroup(); g.Ids.Add(ping.Id);
             bool slowed = ProcWatch.SetSlow(g, true) == 1 && ping.PriorityClass == ProcessPriorityClass.BelowNormal && new ProcWatch().Sample().Any(x => x.Ids.Contains(ping.Id) && x.Slowed);
             ping.Refresh(); check(slowed && ProcWatch.SetSlow(g, false) == 1 && ping.PriorityClass == ProcessPriorityClass.Normal, "ProcWatch.SetSlow");
+            var slowList = new List<string> { "Spotify", "EpicGamesLauncher" };
+            check(ProcWatch.SafeToClose("spotify", slowList, true) && ProcWatch.SafeToClose("EpicGamesLauncher", slowList, false) && !ProcWatch.SafeToClose("EpicGamesLauncher", slowList, true)
+                  && ProcWatch.SafeToClose("MicrosoftEdgeUpdate", slowList, true) && !ProcWatch.SafeToClose("voicemeeter8", slowList, false), "ProcWatch.SafeToClose");
+            var bg = ProcWatch.Background(new List<string>());
+            check(bg.All(b => !b.Protected && !ProcWatch.IsSystem(b.Name) && b.Ids.Count > 0) && !bg.Any(b => b.Ids.Contains(ping.Id)), "ProcWatch.Background");
             ping.Kill();
         }
         var ls = new Settings(); check(Levels.Of(ls) == 2, "Levels default");

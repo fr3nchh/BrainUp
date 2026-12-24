@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace BrainUp {
@@ -303,11 +304,14 @@ static class Privacy {
     static PrivacyTweak T(string name, string note, RegistryKey root, string path, string value, int on, object off) {
         return new PrivacyTweak { Name = name, Note = note, Root = root, Path = path, Value = value, On = on, Off = off };
     }
+    // Windows splits its services when the PC has more memory than this (in KB).
+    public const string SplitKey = @"SYSTEM\CurrentControlSet\Control", SplitValue = "SvcHostSplitThresholdInKB"; public const int SplitDefault = 0x380000;
     // Lasting performance settings: they stay on without a boost, until turned off here.
     public static readonly List<PrivacyTweak> Performance = new List<PrivacyTweak> {
         T("Graphics card scheduling", "The graphics card manages its own queue: a little less latency on recent cards. After a restart.", Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, 1),
         new DirectXTweak { Name = "Optimizations for windowed games", Note = "Borderless and windowed games get the same low latency as fullscreen ones. Windows 11, at the game's next launch.", Root = Registry.CurrentUser, Path = @"Software\Microsoft\DirectX\UserGpuPreferences", Value = "SwapEffectUpgradeEnable" },
         T("Let the 1 ms timer reach your games", "Since 2020, Windows limits the precise timer to the app that asks for it. This lets the boost's timer benefit every app. Windows 11, after a restart.", Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "GlobalTimerResolutionRequests", 1, null),
+        T("Fewer Windows processes", "Windows gives each of its services its own process as soon as a PC has 3.5 GB of memory. This groups them again. If a service crashes, its whole group restarts. After a restart.", Registry.LocalMachine, SplitKey, SplitValue, int.MaxValue, SplitDefault),
         T("No uploads to other PCs", "Windows stops using your connection to send its updates to other PCs.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, null),
         T("Edge no longer preloads itself", "Microsoft Edge stops starting in the background with Windows. Edge will say it is managed by an organization: that's this setting.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", 0, null),
         T("Edge stops when you close it", "No more Edge processes left running once its window is closed.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", 0, null),
@@ -376,7 +380,7 @@ public class ProcWatch {
         "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm", "explorer", "fontdrvhost",
         "Memory Compression", "sihost", "ctfmon", "audiodg", "spoolsv", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "RuntimeBroker",
         "TextInputHost", "conhost", "dllhost", "taskhostw", "WmiPrvSE", "MsMpEng", "NisSrv", "SecurityHealthService", "SecurityHealthSystray", "LsaIso",
-        "SgrmBroker", "WUDFHost", "dasHost", "smartscreen", "System Idle Process", "BrainUp", "GameBoost", "Secure System", "vmmem", "MpDefenderCoreService" };
+        "SgrmBroker", "WUDFHost", "dasHost", "smartscreen", "System Idle Process", "BrainUp", "GameBoost", "Secure System", "vmmem", "MpDefenderCoreService", "DefenderSessionHelper", "TabTip" };
 
     public static bool IsSystem(string name) { return System_.Contains(name); }
     readonly Dictionary<int, TimeSpan> lastCpu = new Dictionary<int, TimeSpan>();
@@ -418,9 +422,27 @@ public class ProcWatch {
         names[g.Name] = d; return d;
     }
 
+    // Apps running without any window, that can be closed. Never Windows' own, a game, or the web engine other apps are drawn with.
+    public static List<ProcGroup> Background(List<string> games) {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
+        return new ProcWatch().Sample().Where(g => {
+            if (g.Protected || Regex.IsMatch(g.Name, "webview2|webhelper", RegexOptions.IgnoreCase)) return false;
+            string path = Sys.ProcessPath(g.Ids[0]);
+            if (path == null || path.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || Games.IsGame(g.Name, path, games)) return false;
+            foreach (int id in g.Ids) { try { using (var p = Process.GetProcessById(id)) if (p.MainWindowHandle != IntPtr.Zero) return false; } catch { } }
+            return true;
+        }).ToList();
+    }
+
+    // Ticked in advance: only the apps of the slow-down list, update checkers and ASUS Armoury Crate (its fan control is a separate service). The rest may run the sound, a VPN or a mouse.
+    public static bool SafeToClose(string name, List<string> slowApps, bool playing) {
+        if (playing && Regex.IsMatch(name, "steam|launcher", RegexOptions.IgnoreCase)) return false;   // the game may need its launcher
+        return slowApps.Contains(name, StringComparer.OrdinalIgnoreCase) || Regex.IsMatch(name, "update|^asus_framework$|^Armoury|^ASUS DriverHub$|^ADU$|^AcPowerNotification$", RegexOptions.IgnoreCase);
+    }
+
     public static int Kill(ProcGroup g) {
         int n = 0;
-        foreach (int id in g.Ids) { try { using (var p = Process.GetProcessById(id)) { p.Kill(); n++; } } catch { } }
+        foreach (int id in g.Ids) { try { using (var p = Process.GetProcessById(id)) if (p.ProcessName == g.Name) { p.Kill(); n++; } } catch { } }   // the number may belong to another app by now
         return n;
     }
 
