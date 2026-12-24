@@ -1,70 +1,78 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:gb="clr-namespace:BrainUp;assembly=BrainUp"
-        Title="BrainUp" Width="1140" Height="760" MinWidth="940" MinHeight="620"
-        Background="#130F0C" Foreground="#E8DDD0" FontFamily="Segoe UI" FontSize="14"
+        Title="BrainUp" Width="1180" Height="860" MinWidth="1000" MinHeight="640"
+        Background="{x:Static gb:Theme.Ground}" Foreground="{x:Static gb:Theme.Text}" FontFamily="Segoe UI" FontSize="14"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <!-- Colors: the Theme class in App.cs. Scrub green for the room, cortex pink for the brain and what you can press. -->
   <Window.Resources>
-    <FontFamily x:Key="Serif">Georgia</FontFamily>
+    <FontFamily x:Key="Display">Bahnschrift, Segoe UI</FontFamily>
     <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
 
     <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="#1C1612"/>
-      <Setter Property="BorderBrush" Value="#2A221C"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="10"/>
-      <Setter Property="Padding" Value="22,20"/>
+      <Setter Property="Background" Value="{x:Static gb:Theme.Panel}"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="26,22"/>
     </Style>
     <Style x:Key="H1" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="{StaticResource Serif}"/>
-      <Setter Property="FontSize" Value="30"/>
-      <Setter Property="Margin" Value="0,0,0,6"/>
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/>
+      <Setter Property="FontSize" Value="36"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
     </Style>
     <Style x:Key="Lead" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#A39789"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Muted}"/>
+      <Setter Property="FontSize" Value="15"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="Margin" Value="0,0,0,24"/>
-      <Setter Property="MaxWidth" Value="640"/>
+      <Setter Property="Margin" Value="0,0,0,26"/>
+      <Setter Property="MaxWidth" Value="620"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
     <Style x:Key="H2" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="{StaticResource Serif}"/>
-      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/>
+      <Setter Property="FontSize" Value="20"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Margin" Value="0,0,0,14"/>
     </Style>
-    <Style x:Key="Label" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#A39789"/>
-      <Setter Property="FontSize" Value="13"/>
+    <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Foreground" Value="{x:Static gb:Theme.Muted}"/></Style>
+    <Style x:Key="Num" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/>
+      <Setter Property="FontSize" Value="24"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="Big" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="{StaticResource Serif}"/>
-      <Setter Property="FontSize" Value="28"/>
-      <Setter Property="Margin" Value="0,2,0,2"/>
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/>
+      <Setter Property="FontSize" Value="32"/>
+      <Setter Property="Margin" Value="0,2"/>
     </Style>
     <Style x:Key="Note" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#A39789"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Muted}"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 
-    <Style x:Key="Primary" TargetType="Button">
-      <Setter Property="Foreground" Value="#130F0C"/>
-      <Setter Property="Background" Value="#F0B24A"/>
-      <Setter Property="BorderBrush" Value="#F0B24A"/>
-      <Setter Property="BorderThickness" Value="1"/>
+    <!-- Keyboard focus -->
+    <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+      <Rectangle Margin="-3" RadiusX="10" RadiusY="10" Stroke="{x:Static gb:Theme.Text}" StrokeThickness="2"/>
+    </ControlTemplate></Setter.Value></Setter></Style>
+
+    <Style x:Key="Primary" TargetType="ButtonBase">
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.OnAccent}"/>
+      <Setter Property="Background" Value="{x:Static gb:Theme.Accent}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="18,9"/>
+      <Setter Property="Padding" Value="20,10"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+          <ControlTemplate TargetType="ButtonBase">
+            <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.85"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.86"/></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.7"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
@@ -72,37 +80,52 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource Primary}">
-      <Setter Property="Foreground" Value="#E8DDD0"/>
-      <Setter Property="Background" Value="#231C17"/>
-      <Setter Property="BorderBrush" Value="#3A2F27"/>
+    <Style x:Key="Ghost" TargetType="ButtonBase" BasedOn="{StaticResource Primary}">
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/>
+      <Setter Property="Background" Value="{x:Static gb:Theme.Raised}"/>
       <Setter Property="FontWeight" Value="Normal"/>
     </Style>
-    <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource Ghost}">
-      <Setter Property="Padding" Value="12,5"/>
+    <Style x:Key="Small" TargetType="ButtonBase" BasedOn="{StaticResource Ghost}">
+      <Setter Property="Padding" Value="13,6"/>
       <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <!-- The main switch: pink to start, quiet once the boost is on -->
+    <Style x:Key="Power" TargetType="ToggleButton" BasedOn="{StaticResource Primary}">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="Padding" Value="34,13"/>
+      <Setter Property="Content" Value="Boost the whole PC"/>
+      <Style.Triggers>
+        <Trigger Property="IsChecked" Value="True">
+          <Setter Property="Background" Value="{x:Static gb:Theme.Raised}"/>
+          <Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/>
+          <Setter Property="Content" Value="Stop and restore everything"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="BrainButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
     </Style>
 
     <Style x:Key="Nav" TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#A39789"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Muted}"/>
       <Setter Property="FontSize" Value="15"/>
-      <Setter Property="Margin" Value="0,0,0,4"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="GroupName" Value="nav"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="B" Padding="12,9" CornerRadius="7" Background="Transparent">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                <ContentPresenter VerticalAlignment="Center"/>
-              </StackPanel>
-            </Border>
+            <Grid Background="Transparent" Margin="0,0,26,0">
+              <ContentPresenter VerticalAlignment="Center"/>
+              <Border x:Name="Bar" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" Background="Transparent"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#1F1915"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="B" Property="Background" Value="#2A211A"/>
-                <Setter Property="Foreground" Value="#F0B24A"/>
+                <Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/>
+                <Setter TargetName="Bar" Property="Background" Value="{x:Static gb:Theme.Accent}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -110,55 +133,19 @@
       </Setter>
     </Style>
 
-    <Style x:Key="Side" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#7A6E62"/>
-      <Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="Margin" Value="12,18,0,6"/>
-    </Style>
-
-    <!-- Large clickable action on the home screen -->
-    <Style x:Key="Action" TargetType="Button">
-      <Setter Property="Foreground" Value="#E8DDD0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="B" Background="#1C1612" BorderBrush="#2A221C" BorderThickness="1" CornerRadius="10" Padding="18,15">
-              <ContentPresenter/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#F0B24A"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Background" Value="#231C17"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.5"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="Icon" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-      <Setter Property="FontSize" Value="18"/>
-      <Setter Property="Foreground" Value="#F0B24A"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-
     <Style x:Key="Seg" TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#A39789"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Muted}"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="B" Padding="12,6" Margin="0,0,6,6" CornerRadius="6" Background="#231C17" BorderBrush="#3A2F27" BorderThickness="1">
-              <ContentPresenter/>
-            </Border>
+            <Border x:Name="B" Padding="15,8" Margin="0,0,6,6" CornerRadius="8" Background="{x:Static gb:Theme.Raised}"><ContentPresenter/></Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#A39789"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="B" Property="Background" Value="#F0B24A"/>
-                <Setter TargetName="B" Property="BorderBrush" Value="#F0B24A"/>
-                <Setter Property="Foreground" Value="#130F0C"/>
+                <Setter TargetName="B" Property="Background" Value="{x:Static gb:Theme.Text}"/>
+                <Setter Property="Foreground" Value="{x:Static gb:Theme.Ground}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -168,23 +155,24 @@
 
     <!-- Toggle: label on the left, slider on the right -->
     <Style x:Key="Toggle" TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#E8DDD0"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
             <Grid Background="Transparent">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <ContentPresenter VerticalAlignment="Center" Margin="0,0,18,0"/>
-              <Border x:Name="Track" Grid.Column="1" Width="44" Height="24" CornerRadius="12" Background="#3A2F27" VerticalAlignment="Center">
-                <Ellipse x:Name="Knob" Width="18" Height="18" Margin="3,0" Fill="#A39789" HorizontalAlignment="Left"/>
+              <Border x:Name="Track" Grid.Column="1" Width="42" Height="24" CornerRadius="12" Background="{x:Static gb:Theme.Line}" VerticalAlignment="Center">
+                <Ellipse x:Name="Knob" Width="16" Height="16" Margin="4,0" Fill="{x:Static gb:Theme.Muted}" HorizontalAlignment="Left"/>
               </Border>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Track" Property="Background" Value="#F0B24A"/>
+                <Setter TargetName="Track" Property="Background" Value="{x:Static gb:Theme.Accent}"/>
                 <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                <Setter TargetName="Knob" Property="Fill" Value="#130F0C"/>
+                <Setter TargetName="Knob" Property="Fill" Value="{x:Static gb:Theme.OnAccent}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
             </ControlTemplate.Triggers>
@@ -202,7 +190,7 @@
               <Track.Thumb>
                 <Thumb>
                   <Thumb.Template>
-                    <ControlTemplate TargetType="Thumb"><Border Background="#3A2F27" CornerRadius="4" Margin="2"/></ControlTemplate>
+                    <ControlTemplate TargetType="Thumb"><Border Background="{x:Static gb:Theme.Line}" CornerRadius="3" Margin="2"/></ControlTemplate>
                   </Thumb.Template>
                 </Thumb>
               </Track.Thumb>
@@ -211,569 +199,391 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="{x:Static gb:Theme.Raised}"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/>
+      <Setter Property="BorderBrush" Value="{x:Static gb:Theme.Line}"/>
+      <Setter Property="MaxWidth" Value="360"/>
+    </Style>
+    <Style TargetType="ListBox">
+      <Setter Property="Background" Value="{x:Static gb:Theme.Ground}"/>
+      <Setter Property="Foreground" Value="{x:Static gb:Theme.Text}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="B" Padding="8,4" CornerRadius="5" Background="Transparent"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="Background" Value="{x:Static gb:Theme.Line}"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
 
     <Style x:Key="Page" TargetType="ScrollViewer">
       <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
       <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
-      <Setter Property="Padding" Value="40,34,40,40"/>
+      <Setter Property="Padding" Value="36,30,36,36"/>
       <Setter Property="Visibility" Value="Collapsed"/>
+      <Setter Property="Focusable" Value="False"/>
     </Style>
   </Window.Resources>
 
-  <Grid Background="#130F0C">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="224"/><ColumnDefinition/></Grid.ColumnDefinitions>
-
-    <!-- Sidebar -->
-    <Border Background="#17120F" BorderBrush="#2A221C" BorderThickness="0,0,1,0">
-      <DockPanel Margin="16,26,16,22">
-        <StackPanel DockPanel.Dock="Top">
-          <StackPanel Orientation="Horizontal" Margin="8,0,0,30">
-            <Image x:Name="Logo" Width="30" Height="30" Margin="0,0,11,0"/>
-            <TextBlock Text="BrainUp" FontFamily="{StaticResource Serif}" FontSize="22" VerticalAlignment="Center"/>
-          </StackPanel>
-          <RadioButton x:Name="NavHome" Content="Dashboard" Tag="&#xE80F;" Style="{StaticResource Nav}" IsChecked="True"/>
-          <RadioButton x:Name="NavIA" Content="AI Assistant" Tag="&#xE945;" Style="{StaticResource Nav}"/>
-          <TextBlock Text="Optimize" Style="{StaticResource Side}"/>
-          <RadioButton x:Name="NavNet" Content="Network" Tag="&#xE701;" Style="{StaticResource Nav}"/>
-          <RadioButton x:Name="NavProc" Content="Processes" Tag="&#xE9D9;" Style="{StaticResource Nav}"/>
-          <RadioButton x:Name="NavClean" Content="Cleanup" Tag="&#xE74D;" Style="{StaticResource Nav}"/>
-          <RadioButton x:Name="NavStartup" Content="Startup" Tag="&#xE7E8;" Style="{StaticResource Nav}"/>
-          <RadioButton x:Name="NavWindows" Content="Windows" Tag="&#xE72E;" Style="{StaticResource Nav}"/>
-          <TextBlock Text="Tracking" Style="{StaticResource Side}"/>
-          <RadioButton x:Name="NavHistory" Content="History" Tag="&#xE81C;" Style="{StaticResource Nav}"/>
-          <RadioButton x:Name="NavSettings" Content="Settings" Tag="&#xE713;" Style="{StaticResource Nav}"/>
-        </StackPanel>
-        <TextBlock x:Name="AdminText" DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Margin="8,0" Style="{StaticResource Note}" FontSize="12"/>
+  <DockPanel Background="{x:Static gb:Theme.Ground}">
+    <!-- Header -->
+    <Border DockPanel.Dock="Top" Height="58" Padding="36,0" BorderBrush="{x:Static gb:Theme.Line}" BorderThickness="0,0,0,1">
+      <DockPanel LastChildFill="False">
+        <TextBlock Text="BrainUp" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,40,0"/>
+        <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="NavHome" Content="Boost" Style="{StaticResource Nav}" IsChecked="True"/>
+            <RadioButton x:Name="NavIA" Content="Check-up" Style="{StaticResource Nav}"/>
+            <RadioButton x:Name="NavApps" Content="Apps" Style="{StaticResource Nav}"/>
+            <RadioButton x:Name="NavClean" Content="Cleanup" Style="{StaticResource Nav}"/>
+            <RadioButton x:Name="NavNet" Content="Network" Style="{StaticResource Nav}"/>
+            <RadioButton x:Name="NavWindows" Content="Windows" Style="{StaticResource Nav}"/>
+            <RadioButton x:Name="NavHistory" Content="Sessions" Style="{StaticResource Nav}"/>
+            <RadioButton x:Name="NavSettings" Content="Settings" Style="{StaticResource Nav}"/>
+            </StackPanel>
+        <Button x:Name="BtnAdmin" DockPanel.Dock="Right" Content="Run as administrator" Style="{StaticResource Small}" VerticalAlignment="Center"
+                ToolTip="Some options need administrator rights. Accept once: BrainUp then always opens this way."/>
       </DockPanel>
     </Border>
+    <!-- What just happened, on every page -->
+    <Border x:Name="StatusBar" DockPanel.Dock="Bottom" Padding="36,11" Background="{x:Static gb:Theme.Raised}" Visibility="Collapsed">
+      <TextBlock x:Name="StatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </Border>
 
-    <Grid Grid.Column="1">
-
-      <!-- Dashboard -->
-      <ScrollViewer x:Name="PageHome" Style="{StaticResource Page}" Visibility="Visible">
-        <StackPanel MaxWidth="1100">
-          <Border Style="{StaticResource Card}" Padding="30,26">
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                  <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#A39789" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                  <TextBlock x:Name="StatusKicker" Text="Idle" Style="{StaticResource Label}" FontSize="14"/>
-                </StackPanel>
-                <TextBlock x:Name="StatusTitle" Text="Waiting for a game" FontFamily="{StaticResource Serif}" FontSize="34" Margin="0,10,0,6" TextWrapping="Wrap"/>
-                <TextBlock x:Name="StatusSub" Text="Launch a game: BrainUp spots it on its own and tunes Windows for it." Style="{StaticResource Note}" FontSize="14"/>
-                <WrapPanel x:Name="BoostChips" Margin="0,16,0,0"/>
-              </StackPanel>
-              <StackPanel Grid.Column="1" Margin="24,2,0,0" MinWidth="250">
-                <CheckBox x:Name="AutoToggle" Style="{StaticResource Toggle}" Margin="0,0,0,14">
-                  <StackPanel><TextBlock Text="Boost my games"/><TextBlock Text="as soon as a game launches" Style="{StaticResource Note}"/></StackPanel>
-                </CheckBox>
-                <CheckBox x:Name="PcToggle" Style="{StaticResource Toggle}">
-                  <StackPanel><TextBlock Text="Boost the whole PC"/><TextBlock Text="always on, until you turn it off" Style="{StaticResource Note}"/></StackPanel>
-                </CheckBox>
-              </StackPanel>
-            </Grid>
-          </Border>
-
-          <Grid Margin="0,14,0,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Card}" Padding="28,24">
-              <DockPanel>
-                <WrapPanel x:Name="HardwareChips" DockPanel.Dock="Bottom" Margin="0,20,0,0"/>
-                <StackPanel>
-                  <TextBlock Text="PC score" Style="{StaticResource Label}" FontSize="14"/>
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="ScoreValue" Text="–" FontFamily="{StaticResource Serif}" FontSize="76" Foreground="#F0B24A"/>
-                    <TextBlock Text="/ 100" Style="{StaticResource Label}" FontSize="16" VerticalAlignment="Bottom" Margin="8,0,0,18"/>
-                  </StackPanel>
-                  <TextBlock x:Name="ScoreTitle" Text="Scoring…" FontFamily="{StaticResource Serif}" FontSize="20" Margin="0,0,0,6"/>
-                  <TextBlock x:Name="ScoreWeak" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,18"/>
-                  <StackPanel Orientation="Horizontal">
-                    <Button x:Name="BtnOptimize" Content="Optimize all" Style="{StaticResource Primary}" Margin="0,0,10,0"/>
-                    <Button x:Name="BtnRescore" Content="Recalculate" Style="{StaticResource Ghost}"/>
-                  </StackPanel>
-                  <TextBlock x:Name="ToolStatus" Foreground="#9FD1A9" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                </StackPanel>
-              </DockPanel>
-            </Border>
-            <Border Grid.Column="2" Style="{StaticResource Card}">
-              <StackPanel>
-                <TextBlock Text="Score breakdown" Style="{StaticResource H2}" Margin="0,0,0,4"/>
-                <gb:Radar x:Name="ScoreRadar" Height="270"/>
-              </StackPanel>
-            </Border>
+    <Grid>
+      <!-- Boost -->
+      <ScrollViewer x:Name="PageHome" Style="{StaticResource Page}" Visibility="Visible" Padding="36,8,36,36">
+        <StackPanel MaxWidth="1180">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button x:Name="BrainButton" Style="{StaticResource BrainButton}" Height="400" Margin="-36,0,0,0" ToolTip="Click the brain to turn the PC boost on or off" AutomationProperties.Name="Turn the PC boost on or off">
+              <gb:BrainView x:Name="Brain"/>
+            </Button>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+              <TextBlock x:Name="StatusTitle" Text="Ready when you play" Style="{StaticResource H1}" FontSize="44" LineHeight="48"/>
+              <TextBlock x:Name="StatusSub" Style="{StaticResource Lead}" Margin="0,0,0,22"/>
+              <ToggleButton x:Name="PcToggle" Style="{StaticResource Power}" Margin="0,0,0,26"/>
+              <TextBlock Text="Boost level" Margin="0,0,0,8"/>
+              <WrapPanel>
+                <RadioButton x:Name="Level0" Content="Light" GroupName="level" Style="{StaticResource Seg}"/>
+                <RadioButton x:Name="Level1" Content="Balanced" GroupName="level" Style="{StaticResource Seg}"/>
+                <RadioButton x:Name="Level2" Content="Maximum" GroupName="level" Style="{StaticResource Seg}"/>
+              </WrapPanel>
+              <TextBlock x:Name="LevelInfo" Style="{StaticResource Note}" MinHeight="36" Margin="0,2,0,16"/>
+              <CheckBox x:Name="AutoToggle" Style="{StaticResource Toggle}">
+                <StackPanel><TextBlock Text="Boost my games"/><TextBlock Text="As soon as one launches, and until you quit it." Style="{StaticResource Note}"/></StackPanel>
+              </CheckBox>
+            </StackPanel>
           </Grid>
 
-          <UniformGrid Columns="3" Margin="0,14,0,0">
-            <Button x:Name="QuickRam" Style="{StaticResource Action}" Margin="0,0,7,0">
-              <DockPanel><TextBlock Text="&#xE950;" Style="{StaticResource Icon}" Margin="0,0,14,0"/>
-                <StackPanel><TextBlock Text="Free memory" FontWeight="SemiBold"/><TextBlock x:Name="QuickRamSub" Text="RAM held by apps" Style="{StaticResource Note}"/></StackPanel></DockPanel>
-            </Button>
-            <Button x:Name="QuickClean" Style="{StaticResource Action}" Margin="7,0,7,0">
-              <DockPanel><TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Margin="0,0,14,0"/>
-                <StackPanel><TextBlock Text="Cleanup" FontWeight="SemiBold"/><TextBlock x:Name="QuickCleanSub" Text="measuring space…" Style="{StaticResource Note}"/></StackPanel></DockPanel>
-            </Button>
-            <Button x:Name="QuickNet" Style="{StaticResource Action}" Margin="7,0,0,0">
-              <DockPanel><TextBlock Text="&#xE701;" Style="{StaticResource Icon}" Margin="0,0,14,0"/>
-                <StackPanel><TextBlock Text="Repair network" FontWeight="SemiBold"/><TextBlock Text="flush DNS cache and analyze" Style="{StaticResource Note}"/></StackPanel></DockPanel>
-            </Button>
-          </UniformGrid>
-
-          <UniformGrid Columns="4" Margin="0,14,0,0">
-            <Border Style="{StaticResource Card}" Margin="0,0,7,0">
-              <StackPanel>
-                <TextBlock Text="CPU" Style="{StaticResource Label}"/>
-                <TextBlock x:Name="CpuValue" Text="–" Style="{StaticResource Big}"/>
-                <TextBlock x:Name="CpuSub" Text="in use" Style="{StaticResource Note}" Margin="0,0,0,10"/>
-                <gb:Spark x:Name="CpuSpark" Height="44"/>
-              </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,7,0">
-              <StackPanel>
-                <TextBlock Text="Memory" Style="{StaticResource Label}"/>
-                <TextBlock x:Name="RamValue" Text="–" Style="{StaticResource Big}"/>
-                <TextBlock x:Name="RamSub" Text=" " Style="{StaticResource Note}" Margin="0,0,0,10" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                <gb:Spark x:Name="RamSpark" Height="44"/>
-              </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,7,0">
-              <StackPanel>
-                <TextBlock Text="Disk" Style="{StaticResource Label}"/>
-                <TextBlock x:Name="DiskValue" Text="–" Style="{StaticResource Big}"/>
-                <TextBlock x:Name="DiskSub" Text=" " Style="{StaticResource Note}" Margin="0,0,0,10" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                <Grid Height="44">
-                  <Border Height="8" CornerRadius="4" Background="#2E251E" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
-                  <Border x:Name="DiskBar" Height="8" CornerRadius="4" Background="#F0B24A" VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="0" Margin="0,0,0,4"/>
-                </Grid>
-              </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,0,0">
-              <StackPanel>
-                <TextBlock Text="Ping" Style="{StaticResource Label}"/>
-                <TextBlock x:Name="PingValue" Text="–" Style="{StaticResource Big}"/>
-                <TextBlock x:Name="PingSub" Text="to the internet (1.1.1.1)" Style="{StaticResource Note}" Margin="0,0,0,10" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                <gb:Spark x:Name="PingSpark" Height="44"/>
-              </StackPanel>
-            </Border>
-          </UniformGrid>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+          <Border Style="{StaticResource Card}" Padding="26,10" Margin="0,14,0,0">
             <StackPanel>
-              <TextBlock Text="Temperatures" Style="{StaticResource H2}"/>
-              <UniformGrid Columns="2">
-                <StackPanel Margin="0,4,10,0">
-                  <TextBlock Text="Processor" Style="{StaticResource Label}"/>
-                  <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Big}"/>
-                  <TextBlock x:Name="CpuTempSub" Text="reading…" Style="{StaticResource Note}" TextWrapping="Wrap"/>
-                </StackPanel>
-                <StackPanel Margin="10,4,0,0">
-                  <TextBlock Text="Graphics card" Style="{StaticResource Label}"/>
-                  <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Big}"/>
-                  <TextBlock x:Name="GpuTempSub" Text="reading…" Style="{StaticResource Note}" TextWrapping="Wrap"/>
-                </StackPanel>
-              </UniformGrid>
+              <Grid Height="50">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition/><ColumnDefinition Width="112"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Processor" VerticalAlignment="Center" Foreground="{x:Static gb:Theme.Muted}"/>
+                <gb:Spark x:Name="CpuSpark" Grid.Column="1" Height="36"/>
+                <TextBlock x:Name="CpuValue" Grid.Column="2" Text="–" Style="{StaticResource Num}" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="CpuSub" Grid.Column="3" Text=" " Style="{StaticResource Note}" VerticalAlignment="Center" Margin="22,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </Grid>
+              <Grid Height="50">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition/><ColumnDefinition Width="112"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Graphics" VerticalAlignment="Center" Foreground="{x:Static gb:Theme.Muted}"/>
+                <gb:Spark x:Name="GpuSpark" Grid.Column="1" Height="36"/>
+                <TextBlock x:Name="GpuValue" Grid.Column="2" Text="–" Style="{StaticResource Num}" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="GpuSub" Grid.Column="3" Text=" " Style="{StaticResource Note}" VerticalAlignment="Center" Margin="22,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </Grid>
+              <Grid Height="50">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition/><ColumnDefinition Width="112"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Memory" VerticalAlignment="Center" Foreground="{x:Static gb:Theme.Muted}"/>
+                <gb:Spark x:Name="RamSpark" Grid.Column="1" Height="36"/>
+                <TextBlock x:Name="RamValue" Grid.Column="2" Text="–" Style="{StaticResource Num}" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="RamSub" Grid.Column="3" Text=" " Style="{StaticResource Note}" VerticalAlignment="Center" Margin="22,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </Grid>
+              <Grid Height="50">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition/><ColumnDefinition Width="112"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Ping" VerticalAlignment="Center" Foreground="{x:Static gb:Theme.Muted}"/>
+                <gb:Spark x:Name="PingSpark" Grid.Column="1" Height="36"/>
+                <TextBlock x:Name="PingValue" Grid.Column="2" Text="–" Style="{StaticResource Num}" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="PingSub" Grid.Column="3" Text=" " Style="{StaticResource Note}" VerticalAlignment="Center" Margin="22,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </Grid>
+              <Grid Height="50">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition/><ColumnDefinition Width="112"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Disk" VerticalAlignment="Center" Foreground="{x:Static gb:Theme.Muted}"/>
+                <Grid Grid.Column="1" VerticalAlignment="Center"><Border Height="6" CornerRadius="3" Background="{x:Static gb:Theme.Line}"/><Border x:Name="DiskBar" Height="6" CornerRadius="3" HorizontalAlignment="Left" Width="0" Background="{x:Static gb:Theme.Text}"/></Grid>
+                <TextBlock x:Name="DiskValue" Grid.Column="2" Text="–" Style="{StaticResource Num}" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="DiskSub" Grid.Column="3" Text=" " Style="{StaticResource Note}" VerticalAlignment="Center" Margin="22,0,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              </Grid>
             </StackPanel>
           </Border>
 
-          <Grid Margin="0,14,0,0">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Card}">
-              <StackPanel>
-                <TextBlock Text="PC checkup" Style="{StaticResource H2}"/>
-                <StackPanel x:Name="CheckupList"/>
-              </StackPanel>
-            </Border>
-            <Border Grid.Column="2" Style="{StaticResource Card}">
-              <StackPanel>
-                <TextBlock Text="Log" Style="{StaticResource H2}"/>
-                <ScrollViewer x:Name="LogScroll" Height="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel x:Name="LogPanel"/>
-                </ScrollViewer>
-              </StackPanel>
-            </Border>
+          <Grid Margin="0,28,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="36"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Tuned right now" Style="{StaticResource H2}"/>
+              <TextBlock x:Name="ChipsEmpty" Text="Nothing: Windows is running with your own settings." Style="{StaticResource Note}" FontSize="14"/>
+              <UniformGrid x:Name="BoostChips" Columns="2"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="Log" Style="{StaticResource H2}"/>
+              <ScrollViewer x:Name="LogScroll" Height="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="LogPanel"/></ScrollViewer>
+            </StackPanel>
           </Grid>
         </StackPanel>
       </ScrollViewer>
 
-      <!-- AI Assistant -->
+      <!-- Check-up: score, advice, hardware -->
       <ScrollViewer x:Name="PageIA" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1000">
-          <TextBlock Text="Optimization assistant" Style="{StaticResource H1}"/>
-          <TextBlock Text="A local AI, made only for optimization. It analyzes your PC and tells you what to tune, in order of importance, with the action one click away. Everything stays on your PC: nothing is sent over the internet, and there's no limit." Style="{StaticResource Lead}"/>
-          <Border Style="{StaticResource Card}" Padding="28,24" Margin="0,0,0,14">
-            <StackPanel>
-              <TextBlock Text="Diagnosis" Style="{StaticResource Label}" FontSize="14"/>
-              <TextBlock x:Name="AdvisorHead" Text="Analyzing your PC…" FontFamily="{StaticResource Serif}" FontSize="24" TextWrapping="Wrap" Margin="0,8,0,16"/>
-              <Button x:Name="BtnReanalyze" Content="Re-analyze" Style="{StaticResource Ghost}" HorizontalAlignment="Left"/>
+        <Grid MaxWidth="1180">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="48"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="ScoreValue" Text="–" FontFamily="{StaticResource Display}" FontSize="112" FontWeight="SemiBold" LineHeight="112" LineStackingStrategy="BlockLineHeight" Foreground="{x:Static gb:Theme.Accent}"/>
+              <TextBlock Text="out of 100" Style="{StaticResource Label}" VerticalAlignment="Bottom" Margin="12,0,0,18"/>
             </StackPanel>
-          </Border>
-          <StackPanel x:Name="AdvisorList"/>
-        </StackPanel>
+            <TextBlock x:Name="ScoreWeak" Style="{StaticResource Note}" FontSize="14" Margin="0,4,0,0"/>
+            <gb:Radar x:Name="ScoreRadar" Height="300" Margin="-10,10,0,16"/>
+            <TextBlock Text="Your PC" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+            <StackPanel x:Name="HardwareList"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock x:Name="AdvisorHead" Text="Checking your PC…" Style="{StaticResource H1}" FontSize="30"/>
+            <TextBlock Text="BrainUp's assistant ranks what to tune by importance. It runs entirely on your PC: nothing is sent over the internet." Style="{StaticResource Lead}" Margin="0,0,0,20"/>
+            <WrapPanel Margin="0,0,0,22">
+              <Button x:Name="BtnOptimize" Content="Optimize all" Style="{StaticResource Primary}" Margin="0,0,10,0"/>
+              <Button x:Name="BtnReanalyze" Content="Check again" Style="{StaticResource Ghost}"/>
+            </WrapPanel>
+            <StackPanel x:Name="AdvisorList"/>
+            <TextBlock Text="Hardware and Windows" Style="{StaticResource H2}" Margin="0,24,0,14"/>
+            <StackPanel x:Name="CheckupList"/>
+          </StackPanel>
+        </Grid>
       </ScrollViewer>
 
-      <!-- Processes -->
-      <ScrollViewer x:Name="PageProc" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1100">
-          <TextBlock Text="Processes" Style="{StaticResource H1}"/>
-          <TextBlock Text="What's running on your PC right now, sorted by memory used. Slow an app down so it falls behind everything else, or close it if you're not using it. Windows processes can't be closed from here." Style="{StaticResource Lead}"/>
-          <TextBlock x:Name="ProcSummary" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,14"/>
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <Grid x:Name="ProcHeader" Margin="0,0,0,6"/>
-              <StackPanel x:Name="ProcList"/>
-            </StackPanel>
-          </Border>
+      <!-- Apps: running, at startup, preinstalled -->
+      <ScrollViewer x:Name="PageApps" Style="{StaticResource Page}">
+        <StackPanel MaxWidth="1180">
+          <WrapPanel Margin="0,0,0,20">
+            <RadioButton x:Name="SegProc" Content="Running now" GroupName="apps" Style="{StaticResource Seg}" IsChecked="True"/>
+            <RadioButton x:Name="SegStartup" Content="At Windows startup" GroupName="apps" Style="{StaticResource Seg}"/>
+            <RadioButton x:Name="SegBloat" Content="Preinstalled" GroupName="apps" Style="{StaticResource Seg}"/>
+          </WrapPanel>
+          <StackPanel x:Name="PanelProc">
+            <TextBlock x:Name="ProcSummary" Text="Reading the processes…" Style="{StaticResource H1}" FontSize="30"/>
+            <TextBlock Text="Slow an app down so it falls behind everything else, or close it if you're not using it. Windows processes can't be closed from here." Style="{StaticResource Lead}"/>
+            <Border Style="{StaticResource Card}"><StackPanel><Grid x:Name="ProcHeader" Margin="0,0,0,8"/><StackPanel x:Name="ProcList"/></StackPanel></Border>
+          </StackPanel>
+          <StackPanel x:Name="PanelStartup" Visibility="Collapsed">
+            <TextBlock x:Name="StartupSummary" Style="{StaticResource H1}" FontSize="30"/>
+            <TextBlock Text="Each one slows down startup and takes memory in the background. Turn off the ones you don't need right away: they stay installed, and you can turn them back on here." Style="{StaticResource Lead}"/>
+            <Border Style="{StaticResource Card}"><StackPanel x:Name="StartupList"/></Border>
+          </StackPanel>
+          <StackPanel x:Name="PanelBloat" Visibility="Collapsed">
+            <TextBlock x:Name="BloatSummary" Style="{StaticResource H1}" FontSize="30"/>
+            <TextBlock Text="Apps that ship with Windows and most gamers don't use. They're uninstalled for your account and reinstall from the Microsoft Store if you change your mind. The Xbox apps aren't in the list: your games need them." Style="{StaticResource Lead}"/>
+            <StackPanel x:Name="BloatList"/>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
 
       <!-- Cleanup -->
       <ScrollViewer x:Name="PageClean" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1000">
-          <TextBlock Text="Cleanup" Style="{StaticResource H1}"/>
-          <TextBlock Text="Files that Windows and your apps keep without needing them. Your documents, photos, games and saves are never touched. Files in use are skipped." Style="{StaticResource Lead}"/>
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-            <Button x:Name="BtnClean" Content="Clean selection" Style="{StaticResource Primary}"/>
-            <TextBlock x:Name="CleanStatus" Style="{StaticResource Note}" FontSize="14" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        <Grid MaxWidth="1180">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock x:Name="CleanTitle" Text="Measuring…" Style="{StaticResource H1}"/>
+            <TextBlock Text="Files that Windows and your apps keep without needing them. Your documents, photos, games and saves are never touched." Style="{StaticResource Lead}" Margin="0,0,0,20"/>
+            <Button x:Name="BtnClean" Content="Clean selection" Style="{StaticResource Primary}" Margin="0,0,0,20"/>
+            <Border Style="{StaticResource Card}" Padding="26,22,26,6"><StackPanel x:Name="CleanList"/></Border>
           </StackPanel>
-          <Border Style="{StaticResource Card}">
-            <StackPanel x:Name="CleanList"/>
-          </Border>
-          <Grid Margin="0,14,0,0">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Card}">
-              <StackPanel>
-                <TextBlock Text="Recycle Bin" Style="{StaticResource H2}"/>
-                <TextBlock x:Name="BinInfo" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,6"/>
-                <TextBlock Text="Kept separate, because it's permanent: these files can't be recovered." Style="{StaticResource Note}" Margin="0,0,0,14"/>
-                <Button x:Name="BtnBin" Content="Empty Recycle Bin" Style="{StaticResource Ghost}"/>
-              </StackPanel>
-            </Border>
-            <Border Grid.Column="2" Style="{StaticResource Card}">
-              <StackPanel>
-                <TextBlock Text="Memory and network" Style="{StaticResource H2}"/>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                  <Button x:Name="BtnRam" Content="Free the RAM" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
-                  <TextBlock Grid.Column="1" Text="memory apps hold on to without using it" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
-                  <Button x:Name="BtnStandby" Grid.Row="1" Content="Standby memory" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
-                  <TextBlock x:Name="StandbyInfo" Grid.Row="1" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
-                  <Button x:Name="BtnDns" Grid.Row="2" Content="DNS cache" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="clear it if a site or a game can't find its server anymore" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
-                  <Button x:Name="BtnFastDns" Grid.Row="3" Content="Fast DNS" Style="{StaticResource Small}" Margin="0,0,12,0" HorizontalAlignment="Stretch"/>
-                  <TextBlock x:Name="FastDnsInfo" Grid.Row="3" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center"/>
-                </Grid>
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Disk space" Style="{StaticResource H2}"/>
-              <TextBlock Text="Two big files Windows reserves. You can reclaim the space; both are reversible. Administrator." Style="{StaticResource Note}" Margin="0,0,0,14"/>
-              <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                <Button x:Name="BtnHiber" Content="Hibernation" Style="{StaticResource Small}" Margin="0,0,12,10" HorizontalAlignment="Stretch"/>
-                <TextBlock x:Name="HiberInfo" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="0,0,0,10"/>
-                <Button x:Name="BtnReserved" Grid.Row="1" Content="Reserved storage" Style="{StaticResource Small}" Margin="0,0,12,0" HorizontalAlignment="Stretch"/>
-                <TextBlock x:Name="ReservedInfo" Grid.Row="1" Grid.Column="1" Style="{StaticResource Note}" VerticalAlignment="Center"/>
-              </Grid>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Drive health" Style="{StaticResource H2}"/>
-              <TextBlock Text="What each drive reports about itself (SMART): its status, and for SSDs how worn it is and its temperature. Anything other than 'healthy' means back up your files." Style="{StaticResource Note}" Margin="0,0,0,12"/>
-              <TextBlock x:Name="DriveHealthSummary" Text="Reading the drives…" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,10"/>
-              <StackPanel x:Name="DriveHealthList"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- Windows: privacy and preinstalled apps -->
-      <ScrollViewer x:Name="PageWindows" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1000">
-          <TextBlock Text="Windows" Style="{StaticResource H1}"/>
-          <TextBlock Text="Windows sends data to Microsoft, shows ads and installs apps you didn't ask for. Turn off whatever you want here: each switch goes back the way it was with one click." Style="{StaticResource Lead}"/>
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <Grid>
-                <TextBlock Text="Privacy and ads" Style="{StaticResource H2}"/>
-                <Button x:Name="BtnPrivacyAll" Content="Turn all off" Style="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-              </Grid>
-              <StackPanel x:Name="PrivacyList"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <Grid>
-                <TextBlock Text="Graphics card scheduling" Style="{StaticResource H2}"/>
-                <Button x:Name="BtnHags" Content="Turn on" Style="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-              </Grid>
-              <TextBlock x:Name="HagsInfo" Text="" Style="{StaticResource Note}" Margin="0,8,0,0"/>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Preinstalled apps" Style="{StaticResource H2}"/>
-              <TextBlock Text="Apps that ship with Windows and most gamers don't use. They're uninstalled for your account and reinstall from the Microsoft Store if you change your mind. The Xbox apps aren't in the list: your games need them." Style="{StaticResource Note}" Margin="0,0,0,14"/>
-              <TextBlock x:Name="BloatSummary" Text="Looking for apps…" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,10"/>
-              <StackPanel x:Name="BloatList"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="Memory and network" Style="{StaticResource H2}"/>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Memory held by apps"/><TextBlock Text="Given back to Windows: apps hold on to it without using it." Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnRam" Grid.Column="1" Content="Free" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Standby memory"/><TextBlock x:Name="StandbyInfo" Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnStandby" Grid.Column="1" Content="Clear" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="DNS cache"/><TextBlock Text="If a site or a game can't find its server anymore." Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnDns" Grid.Column="1" Content="Clear" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Fast DNS"/><TextBlock x:Name="FastDnsInfo" Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnFastDns" Grid.Column="1" Content="Turn on" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+            <TextBlock Text="Disk space" Style="{StaticResource H2}" Margin="0,18,0,14"/>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Recycle Bin"/><TextBlock x:Name="BinInfo" Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnBin" Grid.Column="1" Content="Empty" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Hibernation"/><TextBlock x:Name="HiberInfo" Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnHiber" Grid.Column="1" Content="Turn off" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+                <Grid Margin="0,0,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Reserved storage"/><TextBlock x:Name="ReservedInfo" Style="{StaticResource Note}"/></StackPanel>
+                  <Button x:Name="BtnReserved" Grid.Column="1" Content="Turn off" Style="{StaticResource Small}" Margin="16,0,0,0" VerticalAlignment="Center"/></Grid>
+            <TextBlock Text="Drive health" Style="{StaticResource H2}" Margin="0,18,0,8"/>
+            <TextBlock x:Name="DriveHealthSummary" Text="Reading the drives…" Style="{StaticResource Note}" Margin="0,0,0,12"/>
+            <StackPanel x:Name="DriveHealthList"/>
+          </StackPanel>
+        </Grid>
       </ScrollViewer>
 
       <!-- Network -->
       <ScrollViewer x:Name="PageNet" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1000">
-          <TextBlock Text="Network" Style="{StaticResource H1}"/>
-          <TextBlock Text="Find where your lag comes from: your Wi-Fi, your router, or your internet connection. The analysis also runs on its own at the start of each session." Style="{StaticResource Lead}"/>
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,22">
-            <Button x:Name="BtnAnalyze" Content="Analyze my connection" Style="{StaticResource Primary}"/>
-            <TextBlock x:Name="NetBusy" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="16,0,0,0"/>
-          </StackPanel>
-          <UniformGrid Columns="3">
-            <Border Style="{StaticResource Card}" Margin="0,0,7,14"><StackPanel><TextBlock Text="Connection" Style="{StaticResource Label}"/><TextBlock x:Name="NetSignal" Text="–" Style="{StaticResource Big}"/><TextBlock x:Name="NetBand" Text=" " Style="{StaticResource Note}"/></StackPanel></Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,7,14"><StackPanel><TextBlock Text="Ping to your router" Style="{StaticResource Label}"/><TextBlock x:Name="NetBox" Text="–" Style="{StaticResource Big}"/><TextBlock Text="your Wi-Fi or your cable" Style="{StaticResource Note}"/></StackPanel></Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,0,14"><StackPanel><TextBlock Text="Ping to the internet" Style="{StaticResource Label}"/><TextBlock x:Name="NetInternet" Text="–" Style="{StaticResource Big}"/><TextBlock Text="your connection to 1.1.1.1" Style="{StaticResource Note}"/></StackPanel></Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,7,14"><StackPanel><TextBlock Text="Jitter" Style="{StaticResource Label}"/><TextBlock x:Name="NetJitter" Text="–" Style="{StaticResource Big}"/><TextBlock Text="how much the ping varies" Style="{StaticResource Note}"/></StackPanel></Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,7,14"><StackPanel><TextBlock Text="Packet loss" Style="{StaticResource Label}"/><TextBlock x:Name="NetLoss" Text="–" Style="{StaticResource Big}"/><TextBlock Text="out of 10 sent" Style="{StaticResource Note}"/></StackPanel></Border>
-            <Border Style="{StaticResource Card}" Margin="7,0,0,14"><StackPanel><TextBlock Text="Current download" Style="{StaticResource Label}"/><TextBlock x:Name="NetDown" Text="–" Style="{StaticResource Big}"/><TextBlock Text="what your connection is already receiving" Style="{StaticResource Note}"/></StackPanel></Border>
-          </UniformGrid>
-          <Border Style="{StaticResource Card}">
+        <StackPanel MaxWidth="1180">
+          <Grid>
+            <TextBlock Text="Live ping" Style="{StaticResource H1}" FontSize="30"/>
+            <TextBlock x:Name="NetLive" Style="{StaticResource Num}" HorizontalAlignment="Right"/>
+          </Grid>
+          <gb:Spark x:Name="NetSpark" Height="150" Margin="0,6,0,8"/>
+          <TextBlock Text="The last two minutes. Red marks are lost packets." Style="{StaticResource Note}" Margin="0,0,0,26"/>
+          <WrapPanel Margin="0,0,0,24">
+            <Button x:Name="BtnAnalyze" Content="Find where my lag comes from" Style="{StaticResource Primary}" Margin="0,0,16,0"/>
+            <TextBlock x:Name="NetBusy" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+          </WrapPanel>
+          <Border Style="{StaticResource Card}" Padding="26,22,6,0">
+            <UniformGrid Columns="3">
+              <StackPanel Margin="0,0,20,22"><TextBlock Text="Connection" Style="{StaticResource Label}"/><TextBlock x:Name="NetSignal" Text="–" Style="{StaticResource Big}"/><TextBlock x:Name="NetBand" Text=" " Style="{StaticResource Note}"/></StackPanel>
+              <StackPanel Margin="0,0,20,22"><TextBlock Text="Ping to your router" Style="{StaticResource Label}"/><TextBlock x:Name="NetBox" Text="–" Style="{StaticResource Big}"/><TextBlock Text="Your Wi-Fi or your cable." Style="{StaticResource Note}"/></StackPanel>
+              <StackPanel Margin="0,0,20,22"><TextBlock Text="Ping to the internet" Style="{StaticResource Label}"/><TextBlock x:Name="NetInternet" Text="–" Style="{StaticResource Big}"/><TextBlock Text="Your connection, beyond the router." Style="{StaticResource Note}"/></StackPanel>
+              <StackPanel Margin="0,0,20,22"><TextBlock Text="Jitter" Style="{StaticResource Label}"/><TextBlock x:Name="NetJitter" Text="–" Style="{StaticResource Big}"/><TextBlock Text="How much the ping varies." Style="{StaticResource Note}"/></StackPanel>
+              <StackPanel Margin="0,0,20,22"><TextBlock Text="Packet loss" Style="{StaticResource Label}"/><TextBlock x:Name="NetLoss" Text="–" Style="{StaticResource Big}"/><TextBlock Text="Out of 10 sent." Style="{StaticResource Note}"/></StackPanel>
+              <StackPanel Margin="0,0,20,22"><TextBlock Text="Current download" Style="{StaticResource Label}"/><TextBlock x:Name="NetDown" Text="–" Style="{StaticResource Big}"/><TextBlock Text="What the connection is already receiving." Style="{StaticResource Note}"/></StackPanel>
+            </UniformGrid>
+          </Border>
+          <Grid Margin="0,28,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <StackPanel>
               <TextBlock Text="What to do" Style="{StaticResource H2}"/>
-              <StackPanel x:Name="NetAdvice"><TextBlock Text="Run an analysis to see the advice." Style="{StaticResource Note}"/></StackPanel>
+              <StackPanel x:Name="NetAdvice"><TextBlock Text="Run the analysis to see the advice. It also runs on its own at the start of each game." Style="{StaticResource Note}" FontSize="14"/></StackPanel>
+              <Button x:Name="QuickNet" Content="Clear the DNS cache and analyze" Style="{StaticResource Small}" Margin="0,12,0,0"/>
             </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Latency to major servers" Style="{StaticResource H2}"/>
-              <TextBlock Text="A quick ping to several big networks (Cloudflare, Google, Quad9, OpenDNS). Lower is better: under 40 ms is great, over 90 ms you'll feel it in fast games." Style="{StaticResource Note}" Margin="0,0,0,12"/>
-              <Button x:Name="BtnLatency" Content="Test latency" Style="{StaticResource Small}" HorizontalAlignment="Left"/>
-              <StackPanel x:Name="LatencyList" Margin="0,14,0,0"/>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="Latency to major networks" Style="{StaticResource H2}"/>
+              <TextBlock Text="Under 40 ms is great. Over 90 ms, you'll feel it in fast games." Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,12"/>
+              <StackPanel x:Name="LatencyList"/>
+              <Button x:Name="BtnLatency" Content="Test latency" Style="{StaticResource Small}"/>
             </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <Grid>
-                <TextBlock Text="Live ping" Style="{StaticResource H2}"/>
-                <TextBlock x:Name="NetLive" Style="{StaticResource Note}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0"/>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Windows: lasting performance settings and privacy -->
+      <ScrollViewer x:Name="PageWindows" Style="{StaticResource Page}">
+        <StackPanel MaxWidth="1180">
+          <TextBlock Text="Lasting Windows settings" Style="{StaticResource H1}"/>
+          <TextBlock Text="Unlike the boost, these stay on until you turn them off here. Each switch goes back with one click." Style="{StaticResource Lead}"/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}"><StackPanel>
+              <TextBlock Text="Performance" Style="{StaticResource H2}" Margin="0,0,0,20"/>
+              <StackPanel x:Name="PerfList"/>
+            </StackPanel></Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}"><StackPanel>
+              <Grid Margin="0,0,0,16">
+                <TextBlock Text="Privacy and ads" Style="{StaticResource H2}" Margin="0"/>
+                <Button x:Name="BtnPrivacyAll" Content="Protect everything" Style="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
               </Grid>
-              <gb:Spark x:Name="NetSpark" Height="130"/>
-              <TextBlock Text="The last two minutes. The red marks are lost packets." Style="{StaticResource Note}" Margin="0,10,0,0"/>
-            </StackPanel>
-          </Border>
+              <StackPanel x:Name="PrivacyList"/>
+            </StackPanel></Border>
+          </Grid>
         </StackPanel>
       </ScrollViewer>
 
-      <!-- History -->
+      <!-- Sessions -->
       <ScrollViewer x:Name="PageHistory" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1000">
-          <TextBlock Text="History" Style="{StaticResource H1}"/>
-          <TextBlock Text="Each session is recorded when you quit the game: how long it lasted and how good your connection was while you played." Style="{StaticResource Lead}"/>
-          <TextBlock x:Name="HistoryEmpty" Text="No sessions yet. Launch a game with BrainUp open: it will appear here when you quit." Style="{StaticResource Note}" FontSize="14"/>
+        <StackPanel MaxWidth="1180">
+          <TextBlock Text="Your sessions" Style="{StaticResource H1}"/>
+          <TextBlock Text="Recorded when you quit a game: how long it lasted and how good your connection was while you played." Style="{StaticResource Lead}"/>
+          <TextBlock x:Name="HistoryEmpty" Text="No sessions yet. Launch a game with BrainUp open: it appears here when you quit." FontSize="15"/>
           <Border x:Name="HistoryTotalsCard" Style="{StaticResource Card}">
-            <StackPanel>
-              <TextBlock Text="By game" Style="{StaticResource H2}"/>
-              <Grid x:Name="HistoryTotals"/>
-            </StackPanel>
+            <StackPanel><TextBlock Text="By game" Style="{StaticResource H2}"/><Grid x:Name="HistoryTotals"/></StackPanel>
           </Border>
-          <Border x:Name="HistoryRecentCard" Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Recent sessions" Style="{StaticResource H2}"/>
-              <Grid x:Name="HistoryRecent"/>
-            </StackPanel>
+          <Border x:Name="HistoryRecentCard" Margin="26,28,26,0">
+            <StackPanel><TextBlock Text="Most recent" Style="{StaticResource H2}"/><Grid x:Name="HistoryRecent"/></StackPanel>
           </Border>
         </StackPanel>
       </ScrollViewer>
 
-      <!-- Startup -->
-      <ScrollViewer x:Name="PageStartup" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="1000">
-          <TextBlock Text="Windows startup" Style="{StaticResource H1}"/>
-          <TextBlock Text="These apps launch on their own when you turn on your PC. Each one slows down startup and takes memory in the background. Turn off the ones you don't need right away: they stay installed, and you can turn them back on here." Style="{StaticResource Lead}"/>
-          <TextBlock x:Name="StartupSummary" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,14"/>
-          <Border Style="{StaticResource Card}">
-            <StackPanel x:Name="StartupList"/>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- Settings -->
+      <!-- Settings. The boost options come from the Options table in App.cs. -->
       <ScrollViewer x:Name="PageSettings" Style="{StaticResource Page}">
-        <StackPanel MaxWidth="780" HorizontalAlignment="Left">
-          <TextBlock Text="Settings" Style="{StaticResource H1}"/>
-          <TextBlock Text="Everything BrainUp changes goes back the way it was at the end of the session, or when you turn off the PC boost. A change here takes effect right away while a boost is running, otherwise at the next boost." Style="{StaticResource Lead}"/>
-
-          <Border Style="{StaticResource Card}">
+        <StackPanel MaxWidth="1180">
+          <TextBlock Text="What the boost does" Style="{StaticResource H1}"/>
+          <TextBlock Text="The boost level turns these on or off for you. Change any of them by hand: it applies right away if a boost is running, and everything goes back the way it was when the boost ends." Style="{StaticResource Lead}"/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <StackPanel>
-              <TextBlock Text="Processor and Windows" Style="{StaticResource H2}"/>
-              <CheckBox x:Name="OptPriority" Style="{StaticResource Toggle}" Margin="0,0,0,8">
-                <StackPanel><TextBlock Text="Give the game priority"/><TextBlock Text="Windows gives the processor to the game before anything else. 'Above normal' is gentler if your game stutters on 'High'." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <WrapPanel Margin="0,0,0,18">
-                <RadioButton x:Name="PrioHigh" Content="High" GroupName="prio" Style="{StaticResource Seg}"/>
-                <RadioButton x:Name="PrioAbove" Content="Above normal" GroupName="prio" Style="{StaticResource Seg}"/>
-              </WrapPanel>
-              <CheckBox x:Name="OptPlan" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Switch to high performance"/><TextBlock Text="No more power saving that throttles the processor." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptMaxPlan" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Use the maximum performance power plan"/><TextBlock Text="Switches to Windows' hidden 'Ultimate Performance' plan during the boost (created once if needed). Your usual plan comes back at the end." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptCoreParking" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Keep all processor cores awake"/><TextBlock Text="Windows puts cores to sleep to save energy and takes time to wake them. They all stay active." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptCpuMax" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Run the processor at full speed"/><TextBlock Text="Holds the minimum processor state at 100%, so it never down-clocks and there's no wake-up delay." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptBoostMode" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Make the turbo aggressive"/><TextBlock Text="The processor reaches its turbo frequencies sooner instead of waiting. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptPciePower" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Keep the PCI Express link at full power"/><TextBlock Text="Stops Windows from power-saving the link to the graphics card and SSD, which can add tiny latency. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptTimer" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Raise the timer resolution to 1 ms"/><TextBlock Text="Windows wakes up more often, so timing and input feel more responsive. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptPowerThrottle" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Turn off power throttling"/><TextBlock Text="Windows stops slowing down apps it thinks are in the background. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptGameDvr" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Turn off background game recording"/><TextBlock Text="The Xbox Game Bar's non-stop recording (Game DVR) is turned off: it quietly costs FPS. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptGameMode" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Turn on Windows Game Mode"/><TextBlock Text="If it's off, it's turned on for the duration of the session." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptUpdates" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Pause Windows Update"/><TextBlock Text="And Windows background downloads. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptIndexing" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Pause indexing and SysMain"/><TextBlock Text="These two services read the disk in the background and can make games stutter. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptServices" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Pause unneeded Windows services"/><TextBlock Text="Telemetry, compatibility scans, link tracking, Windows AI features, health reports, offline maps and media sharing. Restarted at the end. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptGameProfile" Style="{StaticResource Toggle}">
-                <StackPanel><TextBlock Text="Apply Windows' 'game' profile"/><TextBlock Text="Tells Windows to prioritize the foreground app and to stop throttling the network for multimedia tasks. Restored at the end. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <TextBlock Text="Processor and power" Style="{StaticResource H2}" Margin="0,0,0,18"/>
+                <StackPanel x:Name="OptsPower"/>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="0,16,0,0"><StackPanel>
+                <TextBlock Text="Network" Style="{StaticResource H2}" Margin="0,0,0,18"/>
+                <StackPanel x:Name="OptsNet"/>
+                <TextBlock Text="Server to measure ping"/>
+                <WrapPanel Margin="0,8,0,16">
+                  <RadioButton x:Name="PingCf" Content="Cloudflare" GroupName="ping" Style="{StaticResource Seg}"/>
+                  <RadioButton x:Name="PingGoogle" Content="Google" GroupName="ping" Style="{StaticResource Seg}"/>
+                  <RadioButton x:Name="PingQuad9" Content="Quad9" GroupName="ping" Style="{StaticResource Seg}"/>
+                </WrapPanel>
+                <TextBlock Text="Report in-game lag above"/>
+                <WrapPanel Margin="0,8,0,0">
+                  <RadioButton x:Name="Lag60" Content="60 ms" GroupName="lag" Style="{StaticResource Seg}"/>
+                  <RadioButton x:Name="Lag100" Content="100 ms" GroupName="lag" Style="{StaticResource Seg}"/>
+                  <RadioButton x:Name="Lag150" Content="150 ms" GroupName="lag" Style="{StaticResource Seg}"/>
+                  <RadioButton x:Name="Lag200" Content="200 ms" GroupName="lag" Style="{StaticResource Seg}"/>
+                </WrapPanel>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="0,16,0,0"><StackPanel>
+                <TextBlock Text="Your games" Style="{StaticResource H2}"/>
+                <TextBlock Text="Steam, Epic, Riot, Ubisoft, EA, Xbox and Battle.net games are recognized on their own, and so is any app in exclusive fullscreen. Add the others here." Style="{StaticResource Note}" Margin="0,0,0,12"/>
+                <ListBox x:Name="GamesList" Height="110"/>
+                <WrapPanel Margin="0,12,0,0">
+                  <Button x:Name="BtnAddGame" Content="Add a game…" Style="{StaticResource Small}" Margin="0,0,8,0"/>
+                  <Button x:Name="BtnRemoveGame" Content="Remove" Style="{StaticResource Small}"/>
+                </WrapPanel>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="0,16,0,0"><StackPanel>
+                <TextBlock Text="The app" Style="{StaticResource H2}" Margin="0,0,0,18"/>
+                <CheckBox x:Name="OptStartup" Style="{StaticResource Toggle}" Margin="0,0,0,16">
+                  <StackPanel><TextBlock Text="Launch BrainUp with Windows"/><TextBlock Text="Ready for your next session." Style="{StaticResource Note}"/></StackPanel>
+                </CheckBox>
+                <StackPanel x:Name="OptsApp"/>
+                <TextBlock x:Name="AdminInfo" Style="{StaticResource Note}" Margin="0,0,0,16"/>
+                <Button x:Name="BtnReset" Content="Reset the tweaks to Windows defaults" Style="{StaticResource Small}" Margin="0,0,0,8"/>
+                <TextBlock Text="Safety net: stops any boost and undoes every performance tweak. Leaves your privacy, DNS and cleanup choices alone." Style="{StaticResource Note}"/>
+              </StackPanel></Border>
             </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Memory" Style="{StaticResource H2}"/>
-              <CheckBox x:Name="OptRam" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Free the RAM when it's running low"/><TextBlock Text="Below 20% free memory, and tell you which app is taking it." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptStandby" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Clear standby memory"/><TextBlock Text="At the start of the boost, then whenever free memory drops below 15%. Reduces stutter in games that load a lot. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptBgApps" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Stop Windows apps running in the background"/><TextBlock Text="Store apps (Weather, Mail, Xbox…) stop working in the background during the boost. Restored at the end." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptBackground" Style="{StaticResource Toggle}" Margin="0,0,0,12">
-                <StackPanel><TextBlock Text="Slow down background apps"/><TextBlock Text="The apps in this list fall behind the game. Discord isn't in it, for your voice chat." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptCloseApps" Style="{StaticResource Toggle}" Margin="0,0,0,12">
-                <StackPanel><TextBlock Text="Close these apps when a game starts"/><TextBlock Text="Fewer processes while you play. Each app is asked to close normally, so it can offer to save. Steam and game launchers stay open. Apps are not reopened afterward." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <ListBox x:Name="SlowList" Height="130" Background="#130F0C" BorderBrush="#3A2F27" Foreground="#E8DDD0" Padding="4"/>
-              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <Button x:Name="BtnAddSlow" Content="Add an app…" Style="{StaticResource Ghost}" Margin="0,0,10,0"/>
-                <Button x:Name="BtnRemoveSlow" Content="Remove" Style="{StaticResource Ghost}" Margin="0,0,10,0"/>
-                <Button x:Name="BtnResetSlow" Content="Default list" Style="{StaticResource Ghost}"/>
-              </StackPanel>
+            <StackPanel Grid.Column="2">
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <TextBlock Text="In game" Style="{StaticResource H2}" Margin="0,0,0,18"/>
+                <StackPanel x:Name="OptsGame"/>
+                <TextBlock Text="Priority given to the game"/>
+                <WrapPanel Margin="0,8,0,0">
+                  <RadioButton x:Name="PrioHigh" Content="High" GroupName="prio" Style="{StaticResource Seg}"/>
+                  <RadioButton x:Name="PrioAbove" Content="Above normal" GroupName="prio" Style="{StaticResource Seg}" ToolTip="Gentler, if your game stutters on High"/>
+                </WrapPanel>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="0,16,0,0"><StackPanel>
+                <TextBlock Text="Background and memory" Style="{StaticResource H2}" Margin="0,0,0,18"/>
+                <StackPanel x:Name="OptsBack"/>
+                <TextBlock Text="Apps to slow down or close" Margin="0,0,0,8"/>
+                <ListBox x:Name="SlowList" Height="130"/>
+                <WrapPanel Margin="0,12,0,0">
+                  <Button x:Name="BtnAddSlow" Content="Add an app…" Style="{StaticResource Small}" Margin="0,0,8,0"/>
+                  <Button x:Name="BtnRemoveSlow" Content="Remove" Style="{StaticResource Small}" Margin="0,0,8,0"/>
+                  <Button x:Name="BtnResetSlow" Content="Default list" Style="{StaticResource Small}"/>
+                </WrapPanel>
+              </StackPanel></Border>
             </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Mouse and keyboard, in game" Style="{StaticResource H2}"/>
-              <CheckBox x:Name="OptMouseAccel" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Turn off mouse acceleration"/><TextBlock Text="The crosshair moves the same distance whatever the speed of your motion: your aim becomes consistent." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptStickyKeys" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Block the Sticky Keys popup"/><TextBlock Text="No more popup pulling you out of the game when you press Shift five times." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptWinKey" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Block the Windows key in game"/><TextBlock Text="No more accidental trips back to the desktop. It works again as soon as you switch windows." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptUsbPower" Style="{StaticResource Toggle}">
-                <StackPanel><TextBlock Text="Stop USB devices from sleeping"/><TextBlock Text="Turns off USB selective suspend, so your mouse and keyboard never power down between inputs." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-            </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Network" Style="{StaticResource H2}"/>
-              <CheckBox x:Name="OptWifiPower" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Turn off Wi-Fi power saving"/><TextBlock Text="The Wi-Fi card no longer sleeps between packets: fewer ping spikes, especially on laptops." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptNagle" Style="{StaticResource Toggle}" Margin="0,0,0,18">
-                <StackPanel><TextBlock Text="Turn off Nagle's algorithm"/><TextBlock Text="Sends small packets without bundling them: snappier ping in online games. Restored at the end. The effect varies by game. Administrator." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <TextBlock Text="Server to measure ping"/>
-              <WrapPanel Margin="0,8,0,18">
-                <RadioButton x:Name="PingCf" Content="Cloudflare 1.1.1.1" GroupName="ping" Style="{StaticResource Seg}"/>
-                <RadioButton x:Name="PingGoogle" Content="Google 8.8.8.8" GroupName="ping" Style="{StaticResource Seg}"/>
-                <RadioButton x:Name="PingQuad9" Content="Quad9 9.9.9.9" GroupName="ping" Style="{StaticResource Seg}"/>
-              </WrapPanel>
-              <TextBlock Text="Report in-game lag above"/>
-              <WrapPanel Margin="0,8,0,0">
-                <RadioButton x:Name="Lag60" Content="60 ms" GroupName="lag" Style="{StaticResource Seg}"/>
-                <RadioButton x:Name="Lag100" Content="100 ms" GroupName="lag" Style="{StaticResource Seg}"/>
-                <RadioButton x:Name="Lag150" Content="150 ms" GroupName="lag" Style="{StaticResource Seg}"/>
-                <RadioButton x:Name="Lag200" Content="200 ms" GroupName="lag" Style="{StaticResource Seg}"/>
-              </WrapPanel>
-            </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Whole-PC boost" Style="{StaticResource H2}"/>
-              <TextBlock Text="When the 'Boost the whole PC' switch on the home page is on, BrainUp permanently applies the settings above that aren't tied to a specific game: high performance, cores awake, Wi-Fi, memory, background apps, Windows Update and indexing." Style="{StaticResource Note}" Margin="0,0,0,16"/>
-              <CheckBox x:Name="OptVisuals" Style="{StaticResource Toggle}">
-                <StackPanel><TextBlock Text="Turn off Windows animations and transparency"/><TextBlock Text="Windows open with no effect and menus are no longer transparent: Windows feels snappier and the graphics card works less." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-            </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="Your games" Style="{StaticResource H2}"/>
-              <TextBlock Text="Steam, Epic, Riot, Ubisoft, EA, Xbox and Battle.net games are recognized on their own. Add the ones installed elsewhere here." Style="{StaticResource Note}" Margin="0,0,0,12"/>
-              <ListBox x:Name="GamesList" Height="110" Background="#130F0C" BorderBrush="#3A2F27" Foreground="#E8DDD0" Padding="4"/>
-              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <Button x:Name="BtnAddGame" Content="Add a game…" Style="{StaticResource Ghost}" Margin="0,0,10,0"/>
-                <Button x:Name="BtnRemoveGame" Content="Remove" Style="{StaticResource Ghost}"/>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-            <StackPanel>
-              <TextBlock Text="The app" Style="{StaticResource H2}"/>
-              <CheckBox x:Name="OptStartup" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Launch BrainUp with Windows"/><TextBlock x:Name="StartupInfo" Text="It starts quietly near the clock, ready for your next session." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <CheckBox x:Name="OptNotify" Style="{StaticResource Toggle}" Margin="0,0,0,16">
-                <StackPanel><TextBlock Text="Notifications"/><TextBlock Text="A message near the clock when the boost starts." Style="{StaticResource Note}"/></StackPanel>
-              </CheckBox>
-              <Button x:Name="BtnReset" Content="Reset the tweaks to Windows defaults" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
-              <TextBlock Text="Safety net: stops any boost and undoes every performance tweak (power, turbo, game settings, animations, mouse, GPU scheduling, network). Leaves your privacy, DNS and cleanup choices alone." Style="{StaticResource Note}" Margin="0,0,0,16"/>
-              <TextBlock x:Name="AdminInfo" Style="{StaticResource Note}" Margin="0,0,0,12"/>
-              <Button x:Name="BtnAdmin" Content="Restart as administrator" Style="{StaticResource Ghost}"/>
-              <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,18,0,0"
-                         Text="The startup-screen brain comes from the model 'Detailed Human Brain Model (3D)', Johnson J, NIH 3D (3DPX-021161), licensed CC BY 4.0, redrawn in digits."/>
-            </StackPanel>
-          </Border>
+          </Grid>
+          <TextBlock Style="{StaticResource Note}" FontSize="12" Margin="0,22,0,0"
+                     Text="The brain comes from the model 'Detailed Human Brain Model (3D)', Johnson J, NIH 3D (3DPX-021161), licensed CC BY 4.0, redrawn in digits."/>
         </StackPanel>
       </ScrollViewer>
     </Grid>
-  </Grid>
+  </DockPanel>
 </Window>

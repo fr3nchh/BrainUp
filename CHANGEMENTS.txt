@@ -1,6 +1,20 @@
 What Claude changed in BrainUp (formerly: GameBoost), most recent at the top.
 Run Recompiler.bat to rebuild BrainUp.exe after a change.
 
+December 24, 2026
+- The whole app is redesigned. New look (surgical green and brain pink), tabs at the top instead of the side menu, and the brain in digits at the center: click it to boost the PC. It turns pink while a boost is on. Below it, a live monitor for the processor, graphics card, memory, ping and disk. New icon to match.
+- Boost levels: Light (calm and cool, keeps your power plan), Balanced or Maximum, right on the Boost page. The detailed options are still in Settings; change one by hand and the level shows as custom.
+- Fewer pages: the AI Assistant, the score and the PC checkup are now one "Check-up" page. Processes, startup apps and preinstalled apps are together under "Apps". The result of each action shows at the bottom of the window, whatever the page.
+- The window no longer freezes when a boost starts or stops: the work happens in the background, and power settings are changed directly instead of launching powercfg dozens of times.
+- BrainUp itself uses much less: the opening brain, left on screen without a click, kept using about a third of a processor core. It now holds still after 30 seconds. Hidden near the clock, BrainUp only watches for games. Temperatures no longer launch another program every 15 seconds.
+- Background apps can go into efficiency mode during a boost: less energy, memory and disk for them, like Task Manager's efficiency mode. Apps opened mid-game are held back too, and services Windows restarts during a boost are paused again.
+- Also new during a boost: the game is never throttled to save power, the screen stays on when you play with a gamepad, the processor favors speed over energy, hard drives don't spin down, and the performance cores of hybrid Intel processors stay awake.
+- Games in exclusive fullscreen are now detected even if BrainUp doesn't know them.
+- New lasting settings on the Windows page: optimizations for windowed games, letting the 1 ms timer reach your games (Windows 11 limited it to BrainUp itself), no update uploads to other PCs, no Edge preloading, no widgets.
+- The Check-up now spots memory running below its rated speed (XMP/EXPO off) and a single memory stick, two common causes of lost FPS.
+- Cleanup: Discord and Steam web caches, the Windows update sharing cache, and old NVIDIA installers (not selected by default).
+- Graphics card load is now shown, and its temperature is read on AMD cards too.
+
 December 22, 2026
 - Always opens as administrator: the first time you open BrainUp, Windows asks for permission; accept, and every later launch (double-click or with Windows) is elevated with no prompt. BrainUp keeps a copy in Program Files, which other programs can't modify, and a scheduled task named "BrainUp" opens that copy. It replaces the sign-in task from December 12. "Launch BrainUp with Windows" is now a simple on/off.
 - Updates: opening a newer BrainUp.exe makes Windows ask for permission once, then the copy in Program Files is updated. To remove everything, quit BrainUp, turn off "Launch BrainUp with Windows", then delete the BrainUp folder in Program Files and the "BrainUp" task in Task Scheduler.

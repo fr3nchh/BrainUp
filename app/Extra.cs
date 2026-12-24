@@ -52,9 +52,9 @@ static class Hardware {
 }
 
 // ---------- Temperatures ----------
-// Without a driver or library: GPU via nvidia-smi (ships with the NVIDIA drivers),
-// CPU via the ACPI thermal zone (WMI). The latter isn't always exposed on desktops.
-public struct TempReading { public string Label; public int Celsius; public bool Ok; public string Note; }
+// LibreHardwareMonitor first (Sensors.cs). Otherwise the GPU via nvidia-smi (ships with the NVIDIA drivers)
+// and the CPU via the ACPI thermal zone (WMI), which isn't always exposed on desktops.
+public struct TempReading { public int Celsius; public bool Ok; public string Note; }
 
 static class Temps {
     static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
@@ -87,23 +87,24 @@ static class Temps {
         return false;
     }
 
+    static bool acpiMissing;   // once the thermal zone failed, don't launch PowerShell again for nothing
     public static TempReading Cpu() {
         int c;
-        if (Lhm.TryCpu(out c)) return new TempReading { Label = "Processor", Celsius = c, Ok = true };
+        if (Sys.IsAdmin && Lhm.Read() && Lhm.CpuTemp > 0) return new TempReading { Celsius = Lhm.CpuTemp, Ok = true };
         // Fallback: Windows' ACPI thermal zone (no driver), not always exposed.
-        string o = Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature\"");
-        if (ParseAcpi(o, out c)) return new TempReading { Label = "Processor", Celsius = c, Ok = true };
-        return new TempReading { Label = "Processor", Ok = false,
-            Note = Sys.IsAdmin ? "sensor not readable on this PC" : "run BrainUp as administrator to show it" };
+        if (!acpiMissing) {
+            string o = Sys.Run(PowerShell, "-NoProfile -NonInteractive -Command \"(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | Select-Object -First 1).CurrentTemperature\"");
+            if (ParseAcpi(o, out c)) return new TempReading { Celsius = c, Ok = true };
+            acpiMissing = true;
+        }
+        return new TempReading { Note = Sys.IsAdmin ? "No temperature sensor" : "Temperature needs administrator" };
     }
 
     public static TempReading Gpu() {
-        string smi = Smi();
-        if (smi == null) return new TempReading { Label = "Graphics card", Ok = false, Note = "nvidia-smi not found (non-NVIDIA card?)" };
-        string o = Sys.Run(smi, "--query-gpu=temperature.gpu --format=csv,noheader,nounits");
-        int c;
-        if (ParseSmi(o, out c)) return new TempReading { Label = "Graphics card", Celsius = c, Ok = true };
-        return new TempReading { Label = "Graphics card", Ok = false, Note = "can't read it" };
+        if (Lhm.Read() && Lhm.GpuTemp > 0) return new TempReading { Celsius = Lhm.GpuTemp, Ok = true };
+        string smi = Smi(); int c;
+        if (smi != null && ParseSmi(Sys.Run(smi, "--query-gpu=temperature.gpu --format=csv,noheader,nounits"), out c)) return new TempReading { Celsius = c, Ok = true };
+        return new TempReading { Note = "No temperature sensor" };
     }
 }
 
@@ -142,7 +143,7 @@ public class ScorePart { public string Name, Hint; public int Value; }
 
 static class Score {
     // A score out of 100 per area. The hint (Hint) says what to do if the score isn't full.
-    public static List<ScorePart> Run(IList<int> pings, string target) {
+    public static List<ScorePart> Run(IList<int> pings, string target, bool boosting) {
         var l = new List<ScorePart>();
         Func<string, int, string, ScorePart> add = (n, v, h) => { var p = new ScorePart { Name = n, Value = Math.Max(0, Math.Min(100, v)), Hint = h }; l.Add(p); return p; };
 
@@ -156,8 +157,8 @@ static class Score {
         add("Games", g, string.Join(", ", gh));
 
         // System: power and restart
-        int s = 0; var sh = new List<string>(); int ac, dc;
-        if (Booster.ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out ac, out dc) && ac >= 100) s += 40; else sh.Add("turn on the PC boost");
+        int s = 0; var sh = new List<string>();
+        if (boosting || Booster.CpuFloor() >= 100) s += 40; else sh.Add("turn on the PC boost");
         Native.POWER pw;
         if (!(Native.GetSystemPowerStatus(out pw) && pw.ACLineStatus == 0 && pw.BatteryFlag != 128)) s += 30; else sh.Add("plug in the charger");
         if (Hardware.Uptime.TotalDays < 3) s += 30; else sh.Add(string.Format("restart your PC (on for {0} days)", (int)Hardware.Uptime.TotalDays));
@@ -253,6 +254,13 @@ static class Cleaner {
                                             .Concat(Chromium(@"BraveSoftware\Brave-Browser\User Data")).Concat(Firefox())
                                             .Concat(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Opera Software\Opera GX Stable\Cache"),
                                                             Path.Combine(Local, @"Opera Software\Opera GX Stable\Cache"), Path.Combine(Local, @"Opera Software\Opera Stable\Cache") }) },
+            new CleanTarget { Name = "Windows update sharing cache", Note = "Pieces of updates kept to be sent to other PCs.", Default = true, Admin = true,
+                              Roots = () => new[] { Path.Combine(Win, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache") } },
+            new CleanTarget { Name = "Discord and Steam web caches", Note = "Images and pages already seen. You stay signed in; close both apps to clear everything.", Default = true,
+                              Roots = () => new[] { "Cache", "Code Cache", "GPUCache" }.Select(d => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "discord", d))
+                                            .Concat(new[] { "Cache", "Code Cache", "GPUCache" }.Select(d => Path.Combine(Local, @"Steam\htmlcache", d))) },
+            new CleanTarget { Name = "Old NVIDIA installers", Note = "Drivers already installed, kept by the NVIDIA app. It downloads them again if needed.", Admin = true,
+                              Roots = () => new[] { Path.Combine(ProgData, @"NVIDIA Corporation\Downloader"), Path.Combine(Path.GetPathRoot(Win), @"NVIDIA\DisplayDriver") } },
             new CleanTarget { Name = "Shader cache", Note = "DirectX, NVIDIA and AMD. Useful if a game stutters after a driver update, but games rebuild it: the first few minutes may stutter.",
                               Roots = () => new[] { Path.Combine(Local, "D3DSCache"), Path.Combine(Local, @"NVIDIA\DXCache"), Path.Combine(Local, @"NVIDIA\GLCache"),
                                                     Path.Combine(Local, @"AMD\DxCache"), Path.Combine(Local, @"AMD\GLCache") } },
@@ -264,8 +272,8 @@ static class Cleaner {
 public class PrivacyTweak {
     public string Name, Note, Path, Value; public RegistryKey Root; public int On; public object Off;   // Off null: the value is deleted
     public bool Admin { get { return Root == Registry.LocalMachine; } }
-    public bool IsOn { get { return On.Equals(Sys.RegValue(Root, Path, Value)); } }
-    public bool Set(bool on) {
+    public virtual bool IsOn { get { return On.Equals(Sys.RegValue(Root, Path, Value)); } }
+    public virtual bool Set(bool on) {
         try {
             using (var k = Root.CreateSubKey(Path)) {
                 if (on) k.SetValue(Value, On, RegistryValueKind.DWord);
@@ -277,11 +285,35 @@ public class PrivacyTweak {
     }
 }
 
+// Windows keeps its DirectX choices in one "Name=1;Name=0;" string: only our part changes.
+public class DirectXTweak : PrivacyTweak {
+    public static string Merge(string all, string name, int v) {
+        var parts = (all ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Where(p => !p.Trim().StartsWith(name + "=")).ToList();
+        parts.Add(name + "=" + v); return string.Join(";", parts) + ";";
+    }
+    public override bool IsOn { get { return (";" + Sys.RegValue(Root, Path, "DirectXUserGlobalSettings")).Contains(";" + Value + "=1;"); } }
+    public override bool Set(bool on) {
+        try { using (var k = Root.CreateSubKey(Path)) k.SetValue("DirectXUserGlobalSettings", Merge(k.GetValue("DirectXUserGlobalSettings") as string, Value, on ? 1 : 0)); return true; }
+        catch { return false; }
+    }
+}
+
 static class Privacy {
     const string Cdm = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
     static PrivacyTweak T(string name, string note, RegistryKey root, string path, string value, int on, object off) {
         return new PrivacyTweak { Name = name, Note = note, Root = root, Path = path, Value = value, On = on, Off = off };
     }
+    // Lasting performance settings: they stay on without a boost, until turned off here.
+    public static readonly List<PrivacyTweak> Performance = new List<PrivacyTweak> {
+        T("Graphics card scheduling", "The graphics card manages its own queue: a little less latency on recent cards. After a restart.", Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, 1),
+        new DirectXTweak { Name = "Optimizations for windowed games", Note = "Borderless and windowed games get the same low latency as fullscreen ones. Windows 11, at the game's next launch.", Root = Registry.CurrentUser, Path = @"Software\Microsoft\DirectX\UserGpuPreferences", Value = "SwapEffectUpgradeEnable" },
+        T("Let the 1 ms timer reach your games", "Since 2020, Windows limits the precise timer to the app that asks for it. This lets the boost's timer benefit every app. Windows 11, after a restart.", Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "GlobalTimerResolutionRequests", 1, null),
+        T("No uploads to other PCs", "Windows stops using your connection to send its updates to other PCs.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, null),
+        T("Edge no longer preloads itself", "Microsoft Edge stops starting in the background with Windows. Edge will say it is managed by an organization: that's this setting.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", 0, null),
+        T("Edge stops when you close it", "No more Edge processes left running once its window is closed.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", 0, null),
+        T("No widgets", "The widgets panel and its background processes no longer start. After a restart.", Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0, null),
+    };
+
     public static readonly List<PrivacyTweak> All = new List<PrivacyTweak> {
         T("Turn off the advertising ID", "Apps can no longer track you to show you targeted ads.", Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0, 1),
         T("No more suggestions in the Start menu", "The apps Microsoft 'recommends' go away.", Registry.CurrentUser, Cdm, "SubscribedContent-338388Enabled", 0, 1),

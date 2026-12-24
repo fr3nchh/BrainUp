@@ -83,6 +83,52 @@ static class Native {
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);   // raises the system timer resolution while the app holds it
     [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
 
+    // Power plans, read and written directly: a powercfg.exe launch costs about 35 ms, and a boost needed forty of them.
+    [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
+    [DllImport("powrprof.dll")] static extern uint PowerSetActiveScheme(IntPtr root, ref Guid scheme);
+    [DllImport("powrprof.dll")] static extern uint PowerReadACValueIndex(IntPtr root, ref Guid scheme, ref Guid sub, ref Guid setting, out uint value);
+    [DllImport("powrprof.dll")] static extern uint PowerReadDCValueIndex(IntPtr root, ref Guid scheme, ref Guid sub, ref Guid setting, out uint value);
+    [DllImport("powrprof.dll")] static extern uint PowerWriteACValueIndex(IntPtr root, ref Guid scheme, ref Guid sub, ref Guid setting, uint value);
+    [DllImport("powrprof.dll")] static extern uint PowerWriteDCValueIndex(IntPtr root, ref Guid scheme, ref Guid sub, ref Guid setting, uint value);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+
+    public static string ActivePlan() {
+        IntPtr p; if (PowerGetActiveScheme(IntPtr.Zero, out p) != 0) return null;
+        try { return ((Guid)Marshal.PtrToStructure(p, typeof(Guid))).ToString(); } finally { LocalFree(p); }
+    }
+    public static bool SetPlan(string scheme) { var g = new Guid(scheme); return PowerSetActiveScheme(IntPtr.Zero, ref g) == 0; }
+    public static bool ReadPower(string scheme, string sub, string setting, out int ac, out int dc) {
+        Guid p = new Guid(scheme), s = new Guid(sub), v = new Guid(setting); uint a = 0, d = 0;
+        bool ok = PowerReadACValueIndex(IntPtr.Zero, ref p, ref s, ref v, out a) == 0 && PowerReadDCValueIndex(IntPtr.Zero, ref p, ref s, ref v, out d) == 0;
+        ac = (int)a; dc = (int)d; return ok;
+    }
+    // Takes effect once the plan is activated again (SetPlan).
+    public static bool WritePower(string scheme, string sub, string setting, int ac, int dc) {
+        Guid p = new Guid(scheme), s = new Guid(sub), v = new Guid(setting);
+        return PowerWriteACValueIndex(IntPtr.Zero, ref p, ref s, ref v, (uint)ac) == 0 & PowerWriteDCValueIndex(IntPtr.Zero, ref p, ref s, ref v, (uint)dc) == 0;
+    }
+
+    // What Task Manager calls "Efficiency mode", plus the priority of a process for memory and for the disk.
+    [StructLayout(LayoutKind.Sequential)] public struct THROTTLING { public uint Version, Control, State; }
+    [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int cls, ref THROTTLING v, int size);
+    [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr h, int cls, ref THROTTLING v, int size);
+    [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int cls, ref uint v, int size);
+    [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr h, int cls, ref uint v, int size);
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int cls, ref int v, int len, IntPtr ret);
+    [DllImport("ntdll.dll")] static extern int NtSetInformationProcess(IntPtr h, int cls, ref int v, int len);
+
+    // Windows 10 before 1709 doesn't know these calls: the process then keeps its normal behaviour.
+    public static THROTTLING GetThrottling(IntPtr h) { var t = new THROTTLING { Version = 1 }; try { GetProcessInformation(h, 4, ref t, 12); } catch (EntryPointNotFoundException) { } return t; }
+    public static bool SetThrottling(IntPtr h, uint control, uint state) { var t = new THROTTLING { Version = 1, Control = control, State = state }; try { return SetProcessInformation(h, 4, ref t, 12); } catch (EntryPointNotFoundException) { return false; } }
+    public static uint GetMemPriority(IntPtr h) { uint v = 5; try { GetProcessInformation(h, 0, ref v, 4); } catch (EntryPointNotFoundException) { } return v; }   // 5: normal
+    public static bool SetMemPriority(IntPtr h, uint v) { try { return SetProcessInformation(h, 0, ref v, 4); } catch (EntryPointNotFoundException) { return false; } }
+    public static int GetIoPriority(IntPtr h) { int v = 2; NtQueryInformationProcess(h, 33, ref v, 4, IntPtr.Zero); return v; }   // 2: normal
+    public static bool SetIoPriority(IntPtr h, int v) { return NtSetInformationProcess(h, 33, ref v, 4) == 0; }
+
+    [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);   // tied to the calling thread
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    public static bool ExclusiveFullscreen() { int s; return SHQueryUserNotificationState(out s) == 0 && s == 3; }   // QUNS_RUNNING_D3D_FULL_SCREEN
+
     [DllImport("dnsapi.dll")] public static extern bool DnsFlushResolverCache();
     [StructLayout(LayoutKind.Sequential)] public struct SHQUERYRBINFO { public int cbSize; public long i64Size, i64NumItems; }
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
@@ -158,11 +204,6 @@ static class Sys {
         using (var k = root.OpenSubKey(path)) return k == null ? null : k.GetValue(name);
     }
 
-    public static string ActivePlan() {
-        var m = Regex.Match(Run(PowerCfg, "/getactivescheme"), "[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}");
-        return m.Success ? m.Value : null;
-    }
-
     public static string Size(long bytes) {
         if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Fr) + " GB";
         return Math.Round(bytes / 1048576.0).ToString(Fr) + " MB";
@@ -178,7 +219,7 @@ public class Settings {
                 Background = true, Ram = true, Standby = true, MouseAccel = false, StickyKeys = true, WinKey = false, WifiPower = true,
                 GameProfile = true, Nagle = true,
                 CpuMax = true, Timer = true, PowerThrottle = true, GameDvr = true, UsbPower = true, MaxPlan = true, BgApps = true, BoostMode = true, PciePower = true,
-                Services = true, CloseApps = false;
+                Services = true, CloseApps = false, Eco = true, KeepAwake = true;
     // Boost of the whole PC
     public bool PcBoost = false, Visuals = true;
     // The app
@@ -220,6 +261,25 @@ public class Settings {
         string tmp = FilePath + ".tmp";   // write then swap: a crash mid-write can't leave a half-written settings.ini
         File.WriteAllLines(tmp, lines);
         if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
+    }
+}
+
+// The three boost levels: each one adds to the previous. Options that are a matter of taste (mouse, Windows key, closing apps) aren't part of them.
+static class Levels {
+    static readonly string[] Light = { "Priority", "GameMode", "GameDvr", "Background", "Eco", "Updates", "Ram", "StickyKeys", "KeepAwake", "WifiPower", "UsbPower" };
+    static readonly string[] Balanced = { "Plan", "CoreParking", "BoostMode", "PciePower", "Timer", "PowerThrottle", "BgApps", "Standby", "Indexing", "Services", "GameProfile", "Nagle" };
+    static readonly string[] Max = { "MaxPlan", "CpuMax", "Visuals" };
+    static readonly string[][] Tiers = { Light, Balanced, Max };
+
+    static FieldInfo Field(string n) { return typeof(Settings).GetField(n); }
+    public static void Apply(Settings s, int level) {
+        for (int t = 0; t < Tiers.Length; t++) foreach (string n in Tiers[t]) Field(n).SetValue(s, t <= level);
+    }
+    // 0, 1 or 2; -1 when the options were picked by hand.
+    public static int Of(Settings s) {
+        for (int level = 0; level < Tiers.Length; level++)
+            if (Enumerable.Range(0, Tiers.Length).All(t => Tiers[t].All(n => (bool)Field(n).GetValue(s) == (t <= level)))) return level;
+        return -1;
     }
 }
 
@@ -357,6 +417,21 @@ static class Net {
 }
 
 static class Checkup {
+    // Memory sticks running below their rated speed, or a single stick: the two most common causes of lost FPS.
+    static void Memory(List<Finding> l) {
+        try {
+            int sticks = 0, rated = 0, real = 0;
+            using (var q = new System.Management.ManagementObjectSearcher("SELECT Speed, ConfiguredClockSpeed FROM Win32_PhysicalMemory"))
+                foreach (System.Management.ManagementObject m in q.Get()) using (m) {
+                    sticks++; rated = Math.Max(rated, Convert.ToInt32(m["Speed"] ?? 0)); real = Math.Max(real, Convert.ToInt32(m["ConfiguredClockSpeed"] ?? 0));
+                }
+            if (sticks == 0 || real == 0) return;
+            if (rated > real + 50) l.Add(new Finding(string.Format("Your memory runs at {0} MT/s but is rated for {1}: turn on XMP or EXPO in the BIOS. It's often the biggest free gain.", real, rated), null, false));
+            else l.Add(new Finding(string.Format("Memory speed: {0} MT/s, as rated.", real), null, true));
+            if (sticks == 1) l.Add(new Finding("A single memory stick is installed: a second identical one doubles its bandwidth, and games gain FPS.", null, false));
+        } catch { }   // WMI unavailable: nothing to say about it
+    }
+
     // What's holding the PC back without you knowing. Uri: the Windows Settings page that fixes it.
     public static List<Finding> Run() {
         var l = new List<Finding>();
@@ -383,6 +458,9 @@ static class Checkup {
 
         int pct; long free, total; Sys.Ram(out pct, out free, out total);
         l.Add(new Finding(string.Format(Sys.Fr, "RAM: {0:0.0} GB free of {1:0} GB.", free / 1024.0, total / 1024.0), null, pct >= 20));
+        Memory(l);
+        if (1.Equals(Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled")))
+            l.Add(new Finding("Memory integrity is on. It can cost a few % of FPS, but it protects Windows: BrainUp leaves it alone.", null, true));
         return l.OrderBy(f => f.Ok).ToList();
     }
 }
@@ -395,54 +473,70 @@ public class Booster {
     const string WifiSub = "19cad22d-b1fe-4a39-b9a5-a56f2fd06f61", WifiSetting = "12bbebe6-58d6-4636-95bb-3217ef867c1a";
     const string ThemeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
+    // Power settings (powercfg /aliases)
+    const string Cpu = "54533251-82be-4824-96c1-47b60b740d00", MinState = "893dee8e-2bef-41e0-89c6-b55d0929964c", MinCores = "0cc5b647-c1df-4637-891a-dec35c318583",
+                 MinCores1 = "0cc5b647-c1df-4637-891a-dec35c318584", TurboMode = "be337238-0d82-4146-a960-4f3749d470c7", EnergyPref = "36687f9e-e3a5-4dbf-b1dc-15eb381c6863",
+                 Pcie = "501a4d13-42af-4429-9fd1-a8218c268e20", LinkState = "ee12f906-d277-404b-b6da-e5fa1a576df5",
+                 Disk = "0012ee47-9041-4b5d-9b77-535fba8b1442", DiskIdle = "6738e2c4-e8a5-4a42-b16a-e040e769756e",
+                 Usb = "2a737441-1930-4402-8d77-b2bebba308a3", UsbSuspend = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226";
+
     class PowerTweak { public string Scheme, Sub, Setting; public int Ac, Dc; }
-
     class RegSnap { public RegistryKey Root; public string Path, Name; public object Old; public RegistryValueKind Kind; public bool Existed; }
+    class HeldBack { public Process P; public ProcessPriorityClass Priority; public bool Eco; public Native.THROTTLING Throttling; public uint Mem; public int Io; }
 
-    readonly List<KeyValuePair<Process, ProcessPriorityClass>> lowered = new List<KeyValuePair<Process, ProcessPriorityClass>>();
+    readonly List<HeldBack> lowered = new List<HeldBack>();
     readonly List<string> stopped = new List<string>();
     readonly List<PowerTweak> tweaks = new List<PowerTweak>();
     readonly List<RegSnap> regSnaps = new List<RegSnap>();
     readonly KeyBlocker keys = new KeyBlocker();
-    bool gameModeChanged, clientAnimChanged, transparencyChanged, timerRaised;
+    bool gameModeChanged, clientAnimChanged, transparencyChanged, timerRaised, keptAwake;
     string origPlan; int[] mouseOrig; uint? stickyOrig, toggleOrig; int? minAnimOrig; object transparencyOrig;
-    public readonly List<string> Active = new List<string>();
-    public bool Running { get; private set; }
+    int gameId = -1; ProcessPriorityClass? gameOrig;
+    List<string> chips = new List<string>();
+    public List<string> Active = new List<string>();   // replaced, never modified: the window reads it while a boost is starting
+    public volatile bool Running;
+    // The boost runs in the background; the keyboard hook and the keep-awake request belong to the window thread.
+    public Action<Action> Ui = a => a();
 
     public void Start(Process game, Settings s, Action<string, int> log) {
-        Active.Clear(); Running = true;
-        bool pc = game == null; int gameId = pc ? -1 : game.Id;
+        lock (this) {
+        chips = new List<string>(); Running = true;
+        bool pc = game == null; gameId = pc ? -1 : game.Id;
+        int pct0; long free0, total0; Sys.Ram(out pct0, out free0, out total0); int count0 = ProcessCount();
 
         if (!pc && s.Priority) {
             bool high = s.GamePriority != "AboveNormal";
             try {
+                gameOrig = game.PriorityClass;
                 game.PriorityClass = high ? ProcessPriorityClass.High : ProcessPriorityClass.AboveNormal;
                 log("  Game CPU priority: " + (high ? "high" : "above normal"), 1);
-                Active.Add(high ? "Game at high priority" : "Game at above-normal priority");
+                chips.Add(high ? "Game at high priority" : "Game at above-normal priority");
+                Native.SetThrottling(game.Handle, 5, 0);   // never slowed to save power, and its timer requests are always honored
             } catch { log("  Game priority can't be changed (anti-cheat?)", 0); }
         }
         if (s.Plan) {
-            string cur = Sys.ActivePlan(); int minAc, minDc;
+            string cur = Native.ActivePlan(); int minAc, minDc;
             // A plan that already keeps the processor at 100% (Ultimate Performance, OEM plan…) is kept as-is.
-            bool already = ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out minAc, out minDc) && minAc >= 100;
+            bool already = cur != null && Native.ReadPower(cur, Cpu, MinState, out minAc, out minDc) && minAc >= 100;
             string max;
             if (already) log("  Power plan: already set for performance", 1);   // an Ultimate/OEM plan already holds the CPU at 100%: leave it
             else if (s.MaxPlan && (max = UltimatePlan(s)) != null && cur != null && !cur.Equals(max, StringComparison.OrdinalIgnoreCase)) {
-                origPlan = cur; Sys.Run(Sys.PowerCfg, "/setactive " + max);
+                origPlan = cur; Native.SetPlan(max);
                 log("  Power plan: maximum performance", 1);
             } else if (cur != null && !cur.Equals(HighPerf, StringComparison.OrdinalIgnoreCase)) {
-                origPlan = cur; Sys.Run(Sys.PowerCfg, "/setactive SCHEME_MIN");
+                origPlan = cur; Native.SetPlan(HighPerf);
                 log("  Power plan: high performance", 1);
             } else log("  Power plan: already set for performance", 1);
-            Active.Add(s.MaxPlan ? "Maximum performance" : "High performance");
+            chips.Add(s.MaxPlan ? "Maximum performance" : "High performance");
         }
-        if (s.CoreParking) Tweak("SUB_PROCESSOR", "CPMINCORES", 100, "  Processor cores: all active", "All cores active", log);
-        if (s.CpuMax) Tweak("SUB_PROCESSOR", "PROCTHROTTLEMIN", 100, "  Processor minimum state: 100% (no down-clock)", "CPU at full speed", log);
+        if (s.CoreParking) { Tweak(Cpu, MinCores, 100, "  Processor cores: all active", "All cores active", log); Tweak(Cpu, MinCores1, 100, null, null, log); }   // 1: the performance cores of hybrid Intel chips
+        if (s.CpuMax) Tweak(Cpu, MinState, 100, "  Processor minimum state: 100% (no down-clock)", "CPU at full speed", log);
         if (s.WifiPower) Tweak(WifiSub, WifiSetting, 0, "  Wi-Fi card: power saving turned off", "Wi-Fi without power saving", log);
-        if (s.UsbPower) Tweak("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0, "  USB selective suspend: off", "USB no suspend", log);
-        if (s.BoostMode) Tweak("SUB_PROCESSOR", "PERFBOOSTMODE", 2, "  Processor turbo: aggressive", "Aggressive turbo", log);
-        if (s.PciePower) Tweak("SUB_PCIEXPRESS", "ASPM", 0, "  PCI Express link power saving: off", "PCIe at full power", log);
-        if (s.Timer && !timerRaised && Native.timeBeginPeriod(1) == 0) { timerRaised = true; log("  Timer resolution: 1 ms", 1); Active.Add("1 ms timer"); }
+        if (s.UsbPower) Tweak(Usb, UsbSuspend, 0, "  USB selective suspend: off", "USB always awake", log);
+        if (s.BoostMode) { Tweak(Cpu, TurboMode, 2, "  Processor turbo: aggressive", "Aggressive turbo", log); Tweak(Cpu, EnergyPref, 0, "  Processor preference: performance over energy", null, log); }
+        if (s.PciePower) { Tweak(Pcie, LinkState, 0, "  PCI Express link power saving: off", "PCIe at full power", log); Tweak(Disk, DiskIdle, 0, "  Drives: no spin-down", null, log); }
+        if (tweaks.Count > 0) Native.SetPlan(tweaks[0].Scheme);   // applies them all at once
+        if (s.Timer && !timerRaised && Native.timeBeginPeriod(1) == 0) { timerRaised = true; log("  Timer resolution: 1 ms", 1); chips.Add("1 ms timer"); }
 
         if (!pc && s.GameMode) {
             using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true))
@@ -450,19 +544,19 @@ public class Booster {
                     k.SetValue("AutoGameModeEnabled", 1, RegistryValueKind.DWord); gameModeChanged = true;
                     log("  Windows Game Mode: turned on", 1);
                 }
-            Active.Add("Game Mode");
+            chips.Add("Game Mode");
         }
 
         if (s.GameDvr) {   // the Xbox Game Bar's continuous background recording quietly costs FPS
             RegSet(Registry.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 0);
             RegSet(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0);
             if (Sys.IsAdmin) RegSet(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0);
-            log("  Background game recording (Game DVR): off", 1); Active.Add("Game DVR off");
+            log("  Background game recording (Game DVR): off", 1); chips.Add("Game DVR off");
         }
 
         if (s.BgApps) {   // Store (UWP) apps that keep working in the background: Weather, Mail, Xbox…
             RegSet(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1);
-            log("  Background Windows apps: turned off", 1); Active.Add("Background apps off");
+            log("  Background Windows apps: turned off", 1); chips.Add("Background apps off");
         }
 
         if (!pc && s.CloseApps) {   // asks the window to close, never kills: the app can still offer to save
@@ -470,36 +564,25 @@ public class Booster {
             foreach (string name in s.SlowApps.Where(n => !Regex.IsMatch(n, "steam|launcher", RegexOptions.IgnoreCase)))   // the game may need its launcher
                 foreach (var p in Process.GetProcessesByName(name))
                     using (p) { try { if (p.Id != gameId && p.CloseMainWindow()) closed.Add(name); } catch { } }
-            if (closed.Count > 0) { log("  Apps asked to close: " + string.Join(", ", closed.Distinct()), 1); Active.Add("Apps closed"); }
+            if (closed.Count > 0) { log("  Apps asked to close: " + string.Join(", ", closed.Distinct()), 1); chips.Add("Apps closed"); }
         }
 
         if (s.Background) {
-            foreach (string name in s.SlowApps)
-                foreach (var p in Process.GetProcessesByName(name)) {
-                    if (p.Id == gameId) { p.Dispose(); continue; }
-                    try {
-                        var o = p.PriorityClass;
-                        if (o == ProcessPriorityClass.BelowNormal || o == ProcessPriorityClass.Idle) { p.Dispose(); continue; }
-                        p.PriorityClass = ProcessPriorityClass.BelowNormal; lowered.Add(new KeyValuePair<Process, ProcessPriorityClass>(p, o));
-                    } catch { p.Dispose(); }
-                }
-            if (lowered.Count > 0) {
-                log("  Background apps slowed down: " + string.Join(", ", lowered.Select(l => l.Key.ProcessName).Distinct()), 1);
-                Active.Add("Background apps held back");
-            }
+            var names = SlowDown(s);
+            if (names.Count > 0) { log("  Background apps slowed down: " + string.Join(", ", names), 1); chips.Add("Background apps held back"); }
         }
         if (s.Ram) {
             int pct; long free, total; Sys.Ram(out pct, out free, out total);
             if (pct < 20) {
-                foreach (var l in lowered) { try { Native.EmptyWorkingSet(l.Key.Handle); } catch { } }
+                foreach (var l in lowered) { try { Native.EmptyWorkingSet(l.P.Handle); } catch { } }
                 int pct2; long free2, total2; Sys.Ram(out pct2, out free2, out total2);
                 log(string.Format("  RAM freed: {0} MB ({1}% free left)", Math.Max(0, free2 - free), pct2), 1);
-                Active.Add("RAM freed");
+                chips.Add("RAM freed");
                 foreach (var p in Process.GetProcesses().Where(p => p.Id != gameId && p.WorkingSet64 > 500L << 20 && p.SessionId != 0 && !ProcWatch.IsSystem(p.ProcessName) && !Games.IsGame(p.ProcessName, Sys.ProcessPath(p.Id), s.Games)).OrderByDescending(p => p.WorkingSet64).Take(3))
                     log(string.Format(Sys.Fr, "  -> {0} is using {1:0.0} GB: close it if you don't need it.", p.ProcessName, p.WorkingSet64 / 1073741824.0), 2);
             }
         }
-        if (s.Standby && Sys.IsAdmin && Native.PurgeStandby()) { log("  Standby memory: cleared", 1); Active.Add("Standby memory cleared"); }
+        if (s.Standby && Sys.IsAdmin && Native.PurgeStandby()) { log("  Standby memory: cleared", 1); chips.Add("Standby memory cleared"); }
         if (Sys.IsAdmin) {
             if (s.Updates) Pause(new[] { "wuauserv", "BITS", "DoSvc" }, "  Windows Update and background downloads: paused", "Windows Update paused", log);
             if (s.Indexing) Pause(new[] { "WSearch", "SysMain" }, "  Indexing and SysMain: paused", "Indexing paused", log);
@@ -510,7 +593,7 @@ public class Booster {
             if (s.Nagle) ApplyNagle(log);
             if (s.PowerThrottle) {
                 RegSet(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1);
-                log("  Windows power throttling: off", 1); Active.Add("Power throttling off");
+                log("  Windows power throttling: off", 1); chips.Add("Power throttling off");
             }
         }
 
@@ -520,15 +603,19 @@ public class Booster {
                 mouseOrig = m; Native.SystemParametersInfo(4, 0, new[] { 0, 0, 0 }, 2);      // SPI_SETMOUSE
                 log("  Mouse acceleration: turned off", 1);
             }
-            Active.Add("Mouse without acceleration");
+            chips.Add("Mouse without acceleration");
         }
         if (!pc && s.StickyKeys) {
             stickyOrig = DropHotkey(0x3A, 0x3B);   // Sticky Keys (Shift x5)
             toggleOrig = DropHotkey(0x34, 0x35);   // Toggle Keys (Num Lock 5 s)
             if (stickyOrig != null || toggleOrig != null) log("  Sticky Keys shortcuts: blocked", 1);
-            Active.Add("Sticky Keys blocked");
+            chips.Add("Sticky Keys blocked");
         }
-        if (!pc && s.WinKey) { keys.Start(game.Id); log("  Windows key: blocked in game", 1); Active.Add("Windows key blocked"); }
+        if (!pc && s.WinKey) { int id = game.Id; Ui(() => keys.Start(id)); log("  Windows key: blocked in game", 1); chips.Add("Windows key blocked"); }
+
+        if (!pc && s.KeepAwake) {   // a gamepad doesn't count as activity for Windows: the screen could turn off mid-game
+            keptAwake = true; Ui(() => Native.SetThreadExecutionState(0x80000003)); chips.Add("Screen stays on");   // CONTINUOUS | SYSTEM | DISPLAY
+        }
 
         if (pc && s.Visuals) {
             int anim = 0;
@@ -544,19 +631,56 @@ public class Booster {
                     transparencyOrig = 1; k.SetValue("EnableTransparency", 0, RegistryValueKind.DWord); transparencyChanged = true;
                     Native.BroadcastSettingChange("ImmersiveColorSet");
                 }
-            log("  Windows animations and transparency: turned off", 1); Active.Add("Animations off");
+            log("  Windows animations and transparency: turned off", 1); chips.Add("Animations off");
+        }
+        int pct1; long free1, total1; Sys.Ram(out pct1, out free1, out total1); int count1 = ProcessCount();
+        log(string.Format("  Measured: {0:+0;-0;0} MB of free memory, {1:+0;-0;0} processes", free1 - free0, count1 - count0), 0);
+        Active = chips;
         }
     }
 
-    // During the boost: if free memory drops below 15%, clear the standby memory again.
+    static int ProcessCount() { var all = Process.GetProcesses(); foreach (var p in all) p.Dispose(); return all.Length; }
+
+    // Holds back the apps of the list that aren't already, once each: an app put back to normal by hand stays that way. Returns the names of the ones just slowed down.
+    List<string> SlowDown(Settings s) {
+        var names = new List<string>();
+        foreach (string name in s.SlowApps.ToArray())
+            foreach (var p in Process.GetProcessesByName(name)) {
+                try {
+                    var o = p.PriorityClass;
+                    if (p.Id == gameId || lowered.Any(l => l.P.Id == p.Id) || o == ProcessPriorityClass.BelowNormal || o == ProcessPriorityClass.Idle) { p.Dispose(); continue; }
+                    var h = new HeldBack { P = p, Priority = o, Eco = s.Eco };
+                    p.PriorityClass = ProcessPriorityClass.BelowNormal; lowered.Add(h); names.Add(name);
+                    if (!s.Eco) continue;
+                    h.Throttling = Native.GetThrottling(p.Handle); h.Mem = Native.GetMemPriority(p.Handle); h.Io = Native.GetIoPriority(p.Handle);
+                    Native.SetThrottling(p.Handle, 1, 1); Native.SetMemPriority(p.Handle, 2); Native.SetIoPriority(p.Handle, 1);   // efficiency mode, low memory and disk priority
+                } catch { if (!lowered.Any(l => l.P == p)) p.Dispose(); }
+            }
+        return names.Distinct().ToList();
+    }
+
+    // Every 30 s during the boost: apps opened since are held back too, services Windows restarted are paused again,
+    // and the standby memory is cleared when free memory drops below 15%.
     public void Maintain(Settings s, Action<string, int> log) {
-        if (!Running || !s.Standby || !Sys.IsAdmin) return;
+        lock (this) {
+        if (!Running) return;
+        if (s.Background) { var names = SlowDown(s); if (names.Count > 0) log(string.Format("[{0:HH:mm}] Also slowed down: {1}", DateTime.Now, string.Join(", ", names)), 1); }
+        if (!Sys.IsAdmin) return;
+        foreach (string name in stopped) { try { using (var sc = new ServiceController(name)) if (sc.Status == ServiceControllerStatus.Running) sc.Stop(); } catch { } }
+        if (!s.Standby) return;
         int pct; long free, total; Sys.Ram(out pct, out free, out total);
         if (pct < 15 && Native.PurgeStandby()) log(string.Format("[{0:HH:mm}] Free memory below 15%: standby memory cleared", DateTime.Now), 1);
+        }
     }
 
     public void Stop() {
-        keys.Stop();
+        lock (this) {
+        Ui(keys.Stop);
+        if (keptAwake) { Ui(() => Native.SetThreadExecutionState(0x80000000)); keptAwake = false; }
+        if (gameOrig != null) {
+            try { using (var p = Process.GetProcessById(gameId)) { p.PriorityClass = gameOrig.Value; Native.SetThrottling(p.Handle, 0, 0); } } catch { }   // the game has usually closed already
+            gameOrig = null;
+        }
         if (timerRaised) { Native.timeEndPeriod(1); timerRaised = false; }
         if (mouseOrig != null) { Native.SystemParametersInfo(4, 0, mouseOrig, 2); mouseOrig = null; }
         if (stickyOrig != null) { RestoreHotkey(0x3B, stickyOrig.Value); stickyOrig = null; }
@@ -567,7 +691,15 @@ public class Booster {
             using (var k = Registry.CurrentUser.OpenSubKey(ThemeKey, true)) if (k != null) k.SetValue("EnableTransparency", transparencyOrig, RegistryValueKind.DWord);
             Native.BroadcastSettingChange("ImmersiveColorSet"); transparencyChanged = false;
         }
-        foreach (var l in lowered) { try { if (!l.Key.HasExited) l.Key.PriorityClass = l.Value; } catch { } l.Key.Dispose(); }
+        foreach (var l in lowered) {
+            try {
+                if (!l.P.HasExited) {
+                    l.P.PriorityClass = l.Priority;
+                    if (l.Eco) { Native.SetThrottling(l.P.Handle, l.Throttling.Control, l.Throttling.State); Native.SetMemPriority(l.P.Handle, l.Mem); Native.SetIoPriority(l.P.Handle, l.Io); }
+                }
+            } catch { }
+            l.P.Dispose();
+        }
         lowered.Clear();
         foreach (string name in stopped) { try { using (var sc = new ServiceController(name)) {
             sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(3));   // Start fails while it is still stopping
@@ -578,15 +710,17 @@ public class Booster {
             using (var k = Registry.CurrentUser.OpenSubKey(GameBarKey, true)) if (k != null) k.SetValue("AutoGameModeEnabled", 0, RegistryValueKind.DWord);
             gameModeChanged = false;
         }
-        foreach (var t in tweaks) SetPower(t.Scheme, t.Sub, t.Setting, t.Ac, t.Dc);
-        tweaks.Clear();
+        for (int i = tweaks.Count - 1; i >= 0; i--) Native.WritePower(tweaks[i].Scheme, tweaks[i].Sub, tweaks[i].Setting, tweaks[i].Ac, tweaks[i].Dc);
+        string plan = origPlan ?? (tweaks.Count > 0 ? Native.ActivePlan() : null);   // activating a plan is what applies its values
+        if (plan != null) Native.SetPlan(plan);
+        tweaks.Clear(); origPlan = null;
         for (int i = regSnaps.Count - 1; i >= 0; i--) {
             var r = regSnaps[i];
             try { using (var k = r.Root.OpenSubKey(r.Path, true)) if (k != null) { if (r.Existed) k.SetValue(r.Name, r.Old, r.Kind); else k.DeleteValue(r.Name, false); } } catch { }
         }
         regSnaps.Clear();
-        if (origPlan != null) { Sys.Run(Sys.PowerCfg, "/setactive " + origPlan); origPlan = null; }
-        Active.Clear(); Running = false;
+        Active = new List<string>(); Running = false;
+        }
     }
 
     static void SetDword(RegistryKey root, string path, string name, int val) { try { using (var k = root.CreateSubKey(path)) k.SetValue(name, val, RegistryValueKind.DWord); } catch { } }
@@ -608,6 +742,7 @@ public class Booster {
             DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff");
             DelVal(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR");
             DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");   // HAGS back to the driver default
+            DelVal(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "GlobalTimerResolutionRequests");
             SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "SystemResponsiveness", 20);
             SetDword(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", 10);
             SetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 2);
@@ -626,33 +761,24 @@ public class Booster {
             try { using (var sc = new ServiceController(name)) if (sc.Status == ServiceControllerStatus.Running) { sc.Stop(); stopped.Add(name); n++; } }
             catch { }
         }
-        if (n > 0) { log(line, 1); Active.Add(chip); }
+        if (n > 0) { log(line, 1); chips.Add(chip); }
     }
 
     // Changes a setting of the active power plan (AC and battery), recording the old value.
+    // The caller activates the plan afterward. A null chip or line: nothing to show.
     void Tweak(string sub, string setting, int value, string line, string chip, Action<string, int> log) {
-        string scheme = Sys.ActivePlan(); int ac, dc;
-        if (scheme == null || !ReadPower(sub, setting, out ac, out dc)) return;   // setting absent (e.g. no Wi-Fi)
-        if (ac == value && dc == value) { Active.Add(chip); return; }
-        if (!SetPower(scheme, sub, setting, value, value)) return;
-        tweaks.Add(new PowerTweak { Scheme = scheme, Sub = sub, Setting = setting, Ac = ac, Dc = dc });
-        log(line, 1); Active.Add(chip);
+        string scheme = Native.ActivePlan(); int ac, dc;
+        if (scheme == null || !Native.ReadPower(scheme, sub, setting, out ac, out dc)) return;   // setting absent (e.g. no Wi-Fi)
+        if (ac != value || dc != value) {
+            if (!Native.WritePower(scheme, sub, setting, value, value)) return;
+            tweaks.Add(new PowerTweak { Scheme = scheme, Sub = sub, Setting = setting, Ac = ac, Dc = dc });
+            if (line != null) log(line, 1);
+        }
+        if (chip != null) chips.Add(chip);
     }
 
-    public static bool ReadPower(string sub, string setting, out int ac, out int dc) {
-        ac = dc = 0;
-        var m = Regex.Matches(Sys.Run(Sys.PowerCfg, "/qh SCHEME_CURRENT " + sub + " " + setting), @"0x([0-9a-fA-F]{8})");
-        if (Sys.LastExit != 0 || m.Count < 2) return false;
-        ac = Convert.ToInt32(m[m.Count - 2].Groups[1].Value, 16); dc = Convert.ToInt32(m[m.Count - 1].Groups[1].Value, 16);   // the last two: AC, battery
-        return true;
-    }
-
-    static bool SetPower(string scheme, string sub, string setting, int ac, int dc) {
-        Sys.Run(Sys.PowerCfg, string.Format("/setacvalueindex {0} {1} {2} {3}", scheme, sub, setting, ac)); bool ok = Sys.LastExit == 0;
-        Sys.Run(Sys.PowerCfg, string.Format("/setdcvalueindex {0} {1} {2} {3}", scheme, sub, setting, dc)); ok &= Sys.LastExit == 0;
-        Sys.Run(Sys.PowerCfg, "/setactive " + scheme);   // applies the change
-        return ok;
-    }
+    // Minimum processor state of the active plan, in %.
+    public static int CpuFloor() { string p = Native.ActivePlan(); int ac, dc; return p != null && Native.ReadPower(p, Cpu, MinState, out ac, out dc) ? ac : 0; }
 
     // Sets a DWORD value while recording the old one. If it already equals the target (another boost already ran), leave it alone.
     void RegSet(RegistryKey root, string path, string name, int value) {
@@ -675,7 +801,7 @@ public class Booster {
         RegSet(Registry.LocalMachine, mm, "NetworkThrottlingIndex", unchecked((int)0xffffffff));
         RegSet(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 0x26);
         log("  Windows 'game' profile: foreground priority, network not throttled", 1);
-        Active.Add("Game profile");
+        chips.Add("Game profile");
     }
 
     // The "Ultimate Performance" plan is hidden on most PCs. Use the built-in one if present, otherwise the
@@ -707,7 +833,7 @@ public class Booster {
                 }
             }
         } catch { }
-        if (n > 0) { log("  Network latency: Nagle's algorithm turned off", 1); Active.Add("Nagle off"); }
+        if (n > 0) { log("  Network latency: Nagle's algorithm turned off", 1); chips.Add("Nagle off"); }
     }
 
     static bool HasGateway(RegistryKey k) {

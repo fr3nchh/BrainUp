@@ -4,7 +4,7 @@
 
 A Windows app that tunes your PC for gaming, and its website.
 
-- **The app** (`BrainUp.exe`): it spots the game you launch, moves it ahead of the rest of Windows, finds where your lag comes from, and puts everything back when you're done. It also scores your PC out of 100 and offers a cleanup, the process list, Windows startup, and privacy settings. On opening, a 3D brain drawn in digits: click it to enter.
+- **The app** (`BrainUp.exe`): it spots the game you launch, moves it ahead of the rest of Windows, finds where your lag comes from, and puts everything back when you're done. Three boost levels, for a game or for the whole PC: click the brain. It also scores your PC out of 100 and offers a cleanup, the process list, Windows startup, and privacy settings.
 - **The website** (`index.html`): the landing page, with the same brain in digits (WebGL2).
 
 ## Rebuild the app

@@ -89,14 +89,11 @@ static class Advisor {
     }
 
     // The assistant's opening line.
-    public static string Headline(int note, List<Reco> recos) {
+    public static string Headline(List<Reco> recos) {
         if (recos.Count == 0)
-            return string.Format("Nothing to report: your PC is already well tuned ({0}/100). Come back after installing games or apps.", note);
+            return "Nothing to fix: your PC is well tuned";
         int fixable = recos.Count(x => x.Fix != null && !x.Fix.StartsWith("go:"));
-        string lead = note >= 75 ? "Good shape" : note >= 55 ? "Could be better" : "There's work to do";
-        return string.Format("{0} ({1}/100). {2} point{3} to fix{4} — start with \"{5}\".",
-            lead, note, recos.Count, recos.Count > 1 ? "s" : "",
-            fixable > 0 ? ", " + fixable + " of them one click away" : "", recos[0].Title);
+        return string.Format("{0} {1} to fix", recos.Count, recos.Count > 1 ? "things" : "thing") + (fixable > 0 ? ", " + fixable + " in one click" : "");
     }
 
     // Checks the logic: returns null if all is well, otherwise the problem.

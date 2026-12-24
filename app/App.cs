@@ -127,11 +127,20 @@ public static class App {
     }
 }
 
+// Every color of the app, used by the XAML too. Scrub green for the room, cortex pink for the brain and what you can press.
+public static class Theme {
+    static SolidColorBrush B(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
+    public static readonly SolidColorBrush
+        Ground = B(0x0F, 0x1F, 0x1D), Panel = B(0x16, 0x2B, 0x28), Raised = B(0x20, 0x3A, 0x36), Line = B(0x2D, 0x4B, 0x46),
+        Text = B(0xEC, 0xF4, 0xF0), Muted = B(0x9D, 0xB5, 0xAD), Accent = B(0xFF, 0x9D, 0xAF), OnAccent = B(0x2A, 0x0E, 0x14),
+        Ok = B(0x86, 0xE3, 0xB5), Warn = B(0xFF, 0xCB, 0x6B), Bad = B(0xFF, 0x6E, 0x5E);
+}
+
 // Small inline chart. Negative values are lost packets (red mark).
 public class Spark : FrameworkElement {
     public int Keep = 60;
     public double Max;   // 0: automatic scale
-    public Color Stroke = Color.FromRgb(0xF0, 0xB2, 0x4A);
+    public Color Stroke = Theme.Accent.Color;
     readonly List<double> values = new List<double>();
 
     public void Push(double v) { values.Add(v); if (values.Count > Keep) values.RemoveAt(0); InvalidateVisual(); }
@@ -139,14 +148,14 @@ public class Spark : FrameworkElement {
     protected override void OnRender(DrawingContext dc) {
         double w = ActualWidth, h = ActualHeight;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
-        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(0x2E, 0x25, 0x1E)), 1), new Point(0, h - .5), new Point(w, h - .5));
+        dc.DrawLine(new Pen(Theme.Line, 1), new Point(0, h - .5), new Point(w, h - .5));
         if (values.Count < 2 || w <= 0) return;
         var ok = values.Where(v => v >= 0).ToList();
         double max = Max > 0 ? Max : Math.Max(10, (ok.Count > 0 ? ok.Max() : 1) * 1.25);
         Func<int, double> X = i => w * (i + Keep - values.Count) / (Keep - 1);
         Func<double, double> Y = v => h - 2 - (h - 4) * Math.Min(1, v / max);
 
-        var loss = new Pen(new SolidColorBrush(Color.FromRgb(0xE0, 0x6C, 0x5A)), 2);
+        var loss = new Pen(Theme.Bad, 2);
         var line = new StreamGeometry(); var area = new StreamGeometry();
         using (StreamGeometryContext l = line.Open(), a = area.Open()) {
             bool open = false; double startX = 0, lastX = 0;
@@ -159,7 +168,7 @@ public class Spark : FrameworkElement {
             }
             if (open) a.LineTo(new Point(lastX, h), false, false);
         }
-        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x30, Stroke.R, Stroke.G, Stroke.B)), null, area);
+        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x1C, Stroke.R, Stroke.G, Stroke.B)), null, area);
         dc.DrawGeometry(null, new Pen(new SolidColorBrush(Stroke), 1.6) { LineJoin = PenLineJoin.Round }, line);
     }
 }
@@ -180,20 +189,20 @@ public class Radar : FrameworkElement {
             using (var x = g.Open()) { x.BeginFigure(P(0, f[0]), true, true); for (int i = 1; i < n; i++) x.LineTo(P(i, f[i]), true, true); }
             return g;
         };
-        var gridPen = new Pen(new SolidColorBrush(Color.FromRgb(0x2E, 0x25, 0x1E)), 1);
+        var gridPen = new Pen(Theme.Line, 1);
         for (int ring = 1; ring <= 4; ring++) dc.DrawGeometry(null, gridPen, poly(Enumerable.Repeat(ring / 4.0, n).ToArray()));
         for (int i = 0; i < n; i++) dc.DrawLine(gridPen, c, P(i, 1));
 
-        var amber = Color.FromRgb(0xF0, 0xB2, 0x4A);
-        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x38, amber.R, amber.G, amber.B)), new Pen(new SolidColorBrush(amber), 1.8) { LineJoin = PenLineJoin.Round },
+        var accent = Theme.Accent.Color;
+        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x38, accent.R, accent.G, accent.B)), new Pen(new SolidColorBrush(accent), 1.8) { LineJoin = PenLineJoin.Round },
                         poly(parts.Select(p => Math.Max(0.04, p.Value / 100.0)).ToArray()));
 
         double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var face = new Typeface("Segoe UI"); var text = new SolidColorBrush(Color.FromRgb(0xE8, 0xDD, 0xD0)); var low = new SolidColorBrush(Color.FromRgb(0xE0, 0x6C, 0x5A));
-        var ash = new SolidColorBrush(Color.FromRgb(0xA3, 0x97, 0x89));
+        var face = new Typeface("Segoe UI"); Brush text = Theme.Text, low = Theme.Warn;
+        Brush ash = Theme.Muted;
         for (int i = 0; i < n; i++) {
             var pt = P(i, Math.Max(0.04, parts[i].Value / 100.0));
-            dc.DrawEllipse(parts[i].Value < 60 ? low : new SolidColorBrush(amber), null, pt, 3.5, 3.5);
+            dc.DrawEllipse(parts[i].Value < 60 ? low : new SolidColorBrush(accent), null, pt, 3.5, 3.5);
             var name = new FormattedText(parts[i].Name, Sys.Fr, FlowDirection.LeftToRight, face, 12.5, text, dip);
             var val = new FormattedText(parts[i].Value.ToString(), Sys.Fr, FlowDirection.LeftToRight, face, 12, parts[i].Value < 60 ? low : ash, dip);
             var lp = P(i, 1.13); double cos = (lp.X - c.X) / (r * 1.13);
@@ -206,7 +215,7 @@ public class Radar : FrameworkElement {
 }
 
 public class MainUi {
-    static readonly Brush Ash = Hex("#A39789"), Ok = Hex("#9FD1A9"), Warn = Hex("#F0B24A"), Text = Hex("#E8DDD0"), Rule = Hex("#2E251E");
+    static readonly Brush Ash = Theme.Muted, Ok = Theme.Ok, Warn = Theme.Warn, Text = Theme.Text, Rule = Theme.Line, Bad = Theme.Bad;
     internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     readonly Window win;
@@ -215,7 +224,7 @@ public class MainUi {
     readonly Booster pcBooster = new Booster();    // boost of the whole PC
     readonly Ping pinger = new Ping();
     readonly bool capture; readonly string captureDir;
-    readonly Spark cpuSpark, ramSpark, pingSpark, netSpark;
+    readonly Spark cpuSpark, gpuSpark, ramSpark, pingSpark, netSpark;
 
     Process game; DateTime gameStart; List<int> samples = new List<int>(); DateTime lastAlert = DateTime.MinValue;
     long lastIdle, lastKernel, lastUser; int tick; bool pinging, analyzing, quitting, trayHinted, driveHintShown, latencyBusy, pendingReset;
@@ -226,9 +235,9 @@ public class MainUi {
     readonly ProcWatch procs = new ProcWatch(); bool sampling, scoring, cleaningScan;
     readonly List<CleanTarget> cleanTargets = Cleaner.All();
     readonly Dictionary<string, bool> cleanPick = new Dictionary<string, bool>();
-    static readonly string[] Pages = { "Home", "IA", "Net", "Proc", "Clean", "Startup", "Windows", "History", "Settings" };
+    static readonly string[] Pages = { "Home", "IA", "Apps", "Clean", "Net", "Windows", "History", "Settings" };
+    static readonly string[] AppTabs = { "Proc", "Startup", "Bloat" };   // inside the Apps page
 
-    static Brush Hex(string c) { var b = (Brush)new BrushConverter().ConvertFromString(c); b.Freeze(); return b; }
     T F<T>(string name) where T : class { return win.FindName(name) as T; }
     TextBlock Tb(string name) { return F<TextBlock>(name); }
 
@@ -242,31 +251,33 @@ public class MainUi {
         using (var s = asm.GetManifestResourceStream("logo.png")) {
             logo.BeginInit(); logo.CacheOption = BitmapCacheOption.OnLoad; logo.StreamSource = s; logo.EndInit();
         }
-        F<Image>("Logo").Source = logo; win.Icon = logo;
+        win.Icon = logo;
 
         cpuSpark = F<Spark>("CpuSpark"); cpuSpark.Max = 100;
-        ramSpark = F<Spark>("RamSpark"); ramSpark.Max = 100;
-        pingSpark = F<Spark>("PingSpark"); pingSpark.Keep = 30;
+        gpuSpark = F<Spark>("GpuSpark"); gpuSpark.Max = 100; gpuSpark.Stroke = Theme.Ok.Color;
+        ramSpark = F<Spark>("RamSpark"); ramSpark.Max = 100; ramSpark.Stroke = Theme.Warn.Color;
+        pingSpark = F<Spark>("PingSpark"); pingSpark.Keep = 30; pingSpark.Stroke = Theme.Text.Color;
         netSpark = F<Spark>("NetSpark");
 
         WireNav(); WireSettings(); WireTools();
-        win.SourceInitialized += (s, e) => { int on = 1; Native.DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 20, ref on, 4); };   // dark title bar
+        win.SourceInitialized += (s, e) => {   // dark title bar, then the app's own color (Windows 11; ignored before)
+            var h = new WindowInteropHelper(win).Handle; int on = 1; Native.DwmSetWindowAttribute(h, 20, ref on, 4);
+            var c = Theme.Ground.Color; int bgr = c.R | c.G << 8 | c.B << 16; Native.DwmSetWindowAttribute(h, 35, ref bgr, 4);
+        };
+        booster.Ui = pcBooster.Ui = f => win.Dispatcher.BeginInvoke(f);
         win.Closing += OnClosing;
-        Application.Current.SessionEnding += (s, e) => { booster.Stop(); pcBooster.Stop(); UpdateBoostLock(); };
+        Application.Current.SessionEnding += (s, e) => { boosts.Wait(4000); booster.Ui = pcBooster.Ui = f => f(); booster.Stop(); pcBooster.Stop(); ClearBoostLock(); };
 
-        Tb("AdminText").Text = Sys.IsAdmin ? "Administrator mode: all optimizations are active."
-                                           : "Without administrator rights: three options are inactive (see Settings).";
         Log("BrainUp active. Waiting for a game...", 0);
         SetStatus();
         foreach (var t in cleanTargets) cleanPick[t.Name] = t.Default && t.Usable;
-        var chips = F<WrapPanel>("HardwareChips");
         foreach (string hw in new[] { Hardware.Cpu(), Hardware.Gpu(), Hardware.Ram(), Hardware.Board(), Hardware.Windows() })
-            chips.Children.Add(new Border { Background = Hex("#231C17"), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 8),
-                                            Child = new TextBlock { Text = hw, Foreground = Ash, FontSize = 12.5 } });
+            F<StackPanel>("HardwareList").Children.Add(new TextBlock { Text = hw, Foreground = Ash, Margin = new Thickness(0, 0, 0, 5) });
         RefreshCheckup(); RefreshClean(); RefreshBin(); RefreshDisk(); RefreshDriveHealth(); RefreshScore(); RefreshTemps();
         // A boost marker left from a run that didn't shut down cleanly (and no always-on PC boost): offer to undo tweaks left on.
         if (!capture && !settings.PcBoost && File.Exists(BoostLockPath)) { pendingReset = true; try { File.Delete(BoostLockPath); } catch { } }
-        if (settings.PcBoost && !capture) StartPcBoost();
+        if (capture) settings.PcBoost = false;   // screenshots never touch the PC
+        if (settings.PcBoost) StartPcBoost();
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += OnTick; timer.Start();
@@ -295,47 +306,63 @@ public class MainUi {
                 foreach (string q in Pages) F<ScrollViewer>("Page" + q).Visibility = q == page ? Visibility.Visible : Visibility.Collapsed;
                 if (page == "IA") RefreshAdvisor();
                 if (page == "History") RefreshHistory();
-                if (page == "Startup") RefreshStartup();
-                if (page == "Proc") RefreshProcs();
+                if (page == "Apps") ShowAppTab();
                 if (page == "Clean") { RefreshClean(); RefreshBin(); }
-                if (page == "Windows") { RefreshPrivacy(); RefreshBloat(); }
+                if (page == "Windows") RefreshWindows();
             };
         }
+        foreach (string t in AppTabs) F<RadioButton>("Seg" + t).Checked += (s, e) => ShowAppTab();
     }
 
-    void Go(string page) { F<RadioButton>("Nav" + page).IsChecked = true; }
-    bool Showing(string page) { return F<ScrollViewer>("Page" + page).Visibility == Visibility.Visible && win.IsVisible; }
+    void ShowAppTab() {
+        foreach (string t in AppTabs) F<StackPanel>("Panel" + t).Visibility = F<RadioButton>("Seg" + t).IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (Showing("Proc")) RefreshProcs();
+        if (Showing("Startup")) RefreshStartup();
+        if (Showing("Bloat")) RefreshBloat();
+    }
 
-    void Status(string text) { Tb("ToolStatus").Text = text; Tb("CleanStatus").Text = text; }
+    void Go(string page) {
+        if (AppTabs.Contains(page)) { F<RadioButton>("Seg" + page).IsChecked = true; page = "Apps"; }
+        F<RadioButton>("Nav" + page).IsChecked = true;
+    }
+    bool Showing(string tab) { return win.IsVisible && F<ScrollViewer>("PageApps").Visibility == Visibility.Visible && F<RadioButton>("Seg" + tab).IsChecked == true; }
+
+    DateTime statusUntil;
+    void Status(string text) { Tb("StatusText").Text = text; F<Border>("StatusBar").Visibility = Visibility.Visible; statusUntil = DateTime.Now.AddSeconds(9); }
 
     // ---------- Loop: every second ----------
     async void OnTick(object sender, EventArgs e) {
         tick++;
-        long idle, kernel, user; Native.GetSystemTimes(out idle, out kernel, out user);
-        if (lastKernel > 0) {
-            long total = (kernel - lastKernel) + (user - lastUser);
-            double busy = total > 0 ? 100.0 * (total - (idle - lastIdle)) / total : 0;
-            cpuSpark.Push(busy); Tb("CpuValue").Text = Math.Round(busy) + " %";
-        }
-        lastIdle = idle; lastKernel = kernel; lastUser = user;
+        // Hidden near the clock, BrainUp only watches for games: no measuring for a window nobody sees.
+        bool seen = win.IsVisible && win.WindowState != WindowState.Minimized;
+        if (seen) {
+            long idle, kernel, user; Native.GetSystemTimes(out idle, out kernel, out user);
+            if (lastKernel > 0) {
+                long total = (kernel - lastKernel) + (user - lastUser);
+                double busy = total > 0 ? 100.0 * (total - (idle - lastIdle)) / total : 0;
+                cpuSpark.Push(busy); Tb("CpuValue").Text = Math.Round(busy) + " %";
+            }
+            lastIdle = idle; lastKernel = kernel; lastUser = user;
 
-        int pct; long free, totalMB; Sys.Ram(out pct, out free, out totalMB);
-        ramSpark.Push(100 - pct); Tb("RamValue").Text = (100 - pct) + " %";
-        Tb("RamSub").Text = string.Format(Sys.Fr, "{0:0.0} GB free of {1:0} GB", free / 1024.0, totalMB / 1024.0);
+            int pct; long free, totalMB; Sys.Ram(out pct, out free, out totalMB);
+            ramSpark.Push(100 - pct); Tb("RamValue").Text = (100 - pct) + " %";
+            Tb("RamSub").Text = string.Format(Sys.Fr, "{0:0.0} GB free of {1:0} GB", free / 1024.0, totalMB / 1024.0);
+            if (DateTime.Now > statusUntil) F<Border>("StatusBar").Visibility = Visibility.Collapsed;
+            if (tick % 10 == 1) RefreshDisk();
+            if (tick % 2 == 0) RefreshTemps();
+            if (tick % 120 == 0) RefreshScore();
+            if (tick % 2 == 0 && Showing("Proc")) RefreshProcs();
+        } else lastKernel = 0;
 
         if (game != null && Sys.Exited(game)) EndGame();
         if (game == null && settings.Auto && tick % 2 == 0 && !capture) {
             var p = Sys.Foreground();
-            if (p != null && p.Id != Process.GetCurrentProcess().Id && Games.IsGame(p.ProcessName, Sys.ProcessPath(p.Id), settings.Games)) StartGame(p);
+            if (p != null && p.Id != Process.GetCurrentProcess().Id && (Games.IsGame(p.ProcessName, Sys.ProcessPath(p.Id), settings.Games)
+                || (Native.ExclusiveFullscreen() && !ProcWatch.IsSystem(p.ProcessName) && !settings.SlowApps.Contains(p.ProcessName, StringComparer.OrdinalIgnoreCase)))) StartGame(p);
             else if (p != null) p.Dispose();
         }
-        if (tick % 30 == 0) { if (game != null) booster.Maintain(settings, Log); else pcBooster.Maintain(settings, Log); }
-        if (tick % 10 == 1) RefreshDisk();
-        if (tick % 15 == 5) RefreshTemps();
-        if (tick % 120 == 0) RefreshScore();
-        if (tick % 2 == 0 && Showing("Proc")) RefreshProcs();
-
-        if (tick % 2 == 0 && !pinging) {
+        if (tick % 30 == 0) boosts = Boosts(() => { booster.Maintain(settings, UiLog); pcBooster.Maintain(settings, UiLog); });
+        if (tick % 2 == 0 && !pinging && (seen || game != null)) {
             pinging = true; int ms = -1;
             try { var r = await pinger.SendPingAsync(settings.PingTarget, 1000); if (r.Status == IPStatus.Success) ms = (int)r.RoundtripTime; } catch { }
             pinging = false;
@@ -363,8 +390,8 @@ public class MainUi {
     void StartGame(Process p) {
         game = p; gameStart = DateTime.Now; samples = new List<int>();
         Log(string.Format("[{0:HH:mm}] Game detected: {1}", gameStart, p.ProcessName), 1);
-        booster.Start(p, settings, Log);
-        UpdateBoostLock(); SetStatus();
+        SetBoostLock(); SetStatus();
+        Boosts(() => booster.Start(p, settings, UiLog));
         TrayTip("Boost on", Games.Pretty(p.ProcessName) + ": Windows is tuned for your game.");
         RunAnalysis(true);
     }
@@ -376,46 +403,48 @@ public class MainUi {
         History.Add(s);
         Log(string.Format(Sys.Fr, "[end] {0}: {1:0.0} min, average ping {2} ms, max {3} ms, loss {4}% (recorded in history)",
                           s.Game, s.Minutes, st.Avg, st.Max, st.Loss), 0);
-        booster.Stop();
-        Log("  Settings restored.", 0);
-        game.Dispose(); game = null;
-        UpdateBoostLock();
+        var over = game; game = null;
+        Boosts(() => { booster.Stop(); over.Dispose(); UiLog("  Settings restored.", 0); });
         Tb("PingSub").Text = PingLabel();
         SetStatus(); RefreshCheckup();
     }
 
     string PingLabel() { return "to the internet (" + settings.PingTarget + ")"; }
 
+    static readonly string[] LevelNotes = {
+        "Calm and cool: your game first, background apps held back. Your power plan doesn't change. Best on a laptop.",
+        "Adds high performance, aggressive turbo and paused background services. Right for most PCs.",
+        "Everything, with the processor held at full speed. Uses more power and runs warmer." };
+
     void SetStatus() {
-        var chips = new List<string>(pcBooster.Active);
-        chips.AddRange(booster.Active.Where(c => !chips.Contains(c)));
-        if (game != null) ShowStatus(true, pcBooster.Running ? "Game and PC boosted" : "Boost on", Games.Pretty(game.ProcessName),
-            string.Format("Playing since {0:HH:mm}. Everything is restored when you quit the game.", gameStart), chips);
-        else if (pcBooster.Running) ShowStatus(true, "PC boosted", "The whole PC is boosted",
-            settings.Auto ? "And as soon as a game launches, BrainUp also tunes it for that game. Turn off the switch to restore everything."
-                          : "Turn off the switch to restore everything.", chips);
-        else if (settings.Auto) ShowStatus(false, "Idle", "Waiting for a game", "Launch a game: BrainUp spots it on its own and tunes Windows for it.", null);
-        else ShowStatus(false, "Automatic boost off", "BrainUp isn't touching anything", "Turn automatic boost back on so it tunes Windows for each session.", null);
+        bool playing = game != null, pc = settings.PcBoost;
+        F<BrainView>("Brain").Charged = playing || pc;
+        Tb("StatusTitle").Text = playing ? "Playing " + Games.Pretty(game.ProcessName) : pc ? "Your PC is boosted" : settings.Auto ? "Ready when you play" : "Boost off";
+        Tb("StatusSub").Text = playing ? string.Format("Tuned since {0:HH:mm}. Everything goes back the way it was when you quit the game.", gameStart)
+            : pc ? "Windows is tuned for speed until you stop it." + (settings.Auto ? " Games get extra tuning as they launch." : "")
+            : settings.Auto ? "Launch a game: BrainUp spots it and tunes Windows for it. Or boost everything now."
+            : "Click the brain to boost the whole PC, or turn on the boost for your games.";
+        var chips = pcBooster.Active.Concat(booster.Active).Distinct().ToList();
+        var grid = F<System.Windows.Controls.Primitives.UniformGrid>("BoostChips"); grid.Children.Clear();
+        foreach (string c in chips) grid.Children.Add(new TextBlock { Text = c, Foreground = Ok, Margin = new Thickness(0, 0, 12, 7), TextTrimming = TextTrimming.CharacterEllipsis });
+        Tb("ChipsEmpty").Visibility = chips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Tb("ChipsEmpty").Text = playing || pc ? "Tuning Windows…" : "Nothing: Windows is running with your own settings.";
+        ShowLevel();
     }
 
-    void ShowStatus(bool active, string kicker, string title, string sub, IEnumerable<string> chips) {
-        F<System.Windows.Shapes.Ellipse>("StatusDot").Fill = active ? Ok : Ash;
-        Tb("StatusKicker").Text = kicker; Tb("StatusKicker").Foreground = active ? Ok : Ash;
-        Tb("StatusTitle").Text = title; Tb("StatusSub").Text = sub;
-        var wrap = F<WrapPanel>("BoostChips"); wrap.Children.Clear();
-        if (chips != null)
-            foreach (string c in chips)
-                wrap.Children.Add(new Border {
-                    Background = Hex("#24201A"), BorderBrush = Hex("#3A4A3C"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
-                    Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 8),
-                    Child = new TextBlock { Text = "✓  " + c, Foreground = Ok, FontSize = 13 }
-                });
+    bool showingLevel;   // the buttons follow the settings: not a click
+    void ShowLevel() {
+        int l = Levels.Of(settings); showingLevel = true;
+        for (int i = 0; i < 3; i++) F<RadioButton>("Level" + i).IsChecked = i == l;
+        showingLevel = false;
+        Tb("LevelInfo").Text = l < 0 ? "Custom: you picked the options yourself in Settings." : LevelNotes[l];
     }
 
     // ---------- PC checkup ----------
-    void RefreshCheckup() {
+    async void RefreshCheckup() {
+        var found = await Task.Run(() => Checkup.Run());
         var list = F<StackPanel>("CheckupList"); list.Children.Clear();
-        foreach (var f in Checkup.Run()) {
+        foreach (var f in found) {
             var row = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition());
@@ -425,7 +454,7 @@ public class MainUi {
             Grid.SetColumn(t, 1); row.Children.Add(t);
             if (f.Uri != null) {
                 string uri = f.Uri;
-                var b = new Button { Content = "Fix", Style = (Style)win.FindResource("Small"), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+                var b = new Button { Content = "Open setting", Style = (Style)win.FindResource("Small"), Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
                 b.Click += (s, e) => { try { Process.Start(uri); } catch { } };
                 Grid.SetColumn(b, 2); row.Children.Add(b);
             }
@@ -444,17 +473,14 @@ public class MainUi {
             b.IsEnabled = true;
         };
         F<Button>("BtnRam").Click += async (s, e) => await freeRam((Button)s);
-        F<Button>("QuickRam").Click += async (s, e) => await freeRam((Button)s);
-        F<Button>("QuickClean").Click += (s, e) => Go("Clean");
         F<Button>("QuickNet").Click += (s, e) => {
             bool ok = Tools.FlushDns();
             if (ok) Log("  DNS cache cleared", 1);
-            Go("Net"); RunAnalysis(false);
+            RunAnalysis(false);
         };
         F<Button>("BtnAnalyze").Click += (s, e) => RunAnalysis(false);
         F<Button>("BtnLatency").Click += (s, e) => RunLatency();
-        F<Button>("BtnRescore").Click += (s, e) => { RefreshCheckup(); RefreshScore(); };
-        F<Button>("BtnReanalyze").Click += (s, e) => RefreshAdvisor();
+        F<Button>("BtnReanalyze").Click += (s, e) => { RefreshCheckup(); RefreshScore(); RefreshAdvisor(); };
 
         F<Button>("BtnOptimize").Click += async (s, e) => {
             var picks = cleanTargets.Where(t => t.Default && t.Usable && t.Size > 0).ToList();
@@ -473,7 +499,7 @@ public class MainUi {
             if (r.Item4) done.Add("DNS cache cleared");
             Status("Done: " + string.Join(", ", done) + ".");
             Log("  Optimization: " + string.Join(", ", done), 1);
-            b.IsEnabled = true; RefreshClean(); RefreshDisk(); RefreshScore();
+            b.IsEnabled = true; RefreshClean(); RefreshDisk(); RefreshScore(); RefreshAdvisor();
         };
 
         F<Button>("BtnClean").Click += async (s, e) => {
@@ -491,7 +517,7 @@ public class MainUi {
 
         var sb = F<Button>("BtnStandby");
         sb.IsEnabled = Sys.IsAdmin;
-        Tb("StandbyInfo").Text = Sys.IsAdmin ? "memory kept 'just in case', which can cause stutter" : "needs administrator rights (see Settings)";
+        Tb("StandbyInfo").Text = Sys.IsAdmin ? "Kept by Windows 'just in case'. It can cause stutter." : "Needs administrator rights.";
         sb.Click += async (s, e) => {
             sb.IsEnabled = false;
             bool ok = await Task.Run(() => Native.PurgeStandby());
@@ -558,33 +584,23 @@ public class MainUi {
             int n = 0;
             foreach (var t in Privacy.All) if (!t.IsOn && (!t.Admin || Sys.IsAdmin) && t.Set(true)) n++;
             if (n > 0) Log("  Privacy: " + n + " settings turned off", 1);
-            RefreshPrivacy(); RefreshScore();
-        };
-        var hags = F<Button>("BtnHags");
-        hags.IsEnabled = Sys.IsAdmin; RefreshHags();
-        hags.Click += (s, e) => {
-            bool on = HagsOn();
-            try { using (var k = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers")) k.SetValue("HwSchMode", on ? 1 : 2, RegistryValueKind.DWord); } catch { }
-            Status("GPU scheduling turned " + (on ? "off" : "on") + " — restart the PC to apply.");
-            Log("  Hardware GPU scheduling " + (on ? "turned off" : "turned on") + " (restart needed)", 1);
-            RefreshHags(); RefreshScore();
+            RefreshWindows(); RefreshScore();
         };
     }
 
     async void RefreshBin() {
         binBytes = await Task.Run(() => Tools.RecycleBinSize());
-        Tb("BinInfo").Text = binBytes > 0 ? Sys.Size(binBytes) + " in the Recycle Bin." : "The Recycle Bin is empty.";
+        Tb("BinInfo").Text = binBytes > 0 ? Sys.Size(binBytes) + " inside. Emptying it is permanent." : "Empty.";
     }
 
     async void RefreshClean() {
         if (cleaningScan) return;
         cleaningScan = true;
-        Tb("QuickCleanSub").Text = "measuring space…";
-        await Task.Run(() => { foreach (var t in cleanTargets) if (t.Usable) t.Measure(); });
+                await Task.Run(() => { foreach (var t in cleanTargets) if (t.Usable) t.Measure(); });
         cleaningScan = false;
 
         long safe = cleanTargets.Where(t => t.Default && t.Usable).Sum(t => t.Size);
-        Tb("QuickCleanSub").Text = Sys.Size(safe) + " to reclaim";
+        Tb("CleanTitle").Text = safe > 0 ? Sys.Size(safe) + " to reclaim" : "Nothing to clean";
         var list = F<StackPanel>("CleanList"); list.Children.Clear();
         Action total = () => {
             long n = cleanTargets.Where(t => t.Usable && cleanPick[t.Name]).Sum(t => t.Size);
@@ -614,7 +630,7 @@ public class MainUi {
         Tb("DiskValue").Text = Math.Round(used) + " %";
         Tb("DiskSub").Text = string.Format(Sys.Fr, "{0:0} GB free of {1:0} GB", d.AvailableFreeSpace / 1073741824.0, d.TotalSize / 1073741824.0);
         var bar = F<Border>("DiskBar"); var parent = (FrameworkElement)bar.Parent;
-        bar.Width = parent.ActualWidth * used / 100; bar.Background = used > 90 ? Hex("#E06C5A") : Warn;
+        bar.Width = parent.ActualWidth * used / 100; bar.Background = used > 90 ? Bad : (Brush)Text;
     }
 
     async void RefreshDriveHealth() {
@@ -632,8 +648,8 @@ public class MainUi {
             if (d.TempC > 0) bits.Add(d.TempC + " °C");
             if (d.PowerOnHours > 0) bits.Add(string.Format(Sys.Fr, "{0:n0} h on", d.PowerOnHours));
             list.Children.Add(new TextBlock {
-                Text = d.Name + "   " + (string.IsNullOrWhiteSpace(d.Health) ? "?" : d.Health) + (bits.Count > 0 ? "   —   " + string.Join(" · ", bits) : ""),
-                Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = d.Bad ? Hex("#E06C5A") : Text
+                Text = d.Name + ": " + (string.IsNullOrWhiteSpace(d.Health) ? "unknown" : d.Health.ToLower(Sys.Fr)) + (bits.Count > 0 ? " (" + string.Join(", ", bits) + ")" : ""),
+                Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = d.Bad ? Bad : Text
             });
         }
     }
@@ -645,25 +661,15 @@ public class MainUi {
         try { return new DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)).AvailableFreeSpace; } catch { return 0; }
     }
     void RefreshFastDns() {
-        if (!Sys.IsAdmin) { Tb("FastDnsInfo").Text = "needs administrator rights (see Settings)"; return; }
+        if (!Sys.IsAdmin) { Tb("FastDnsInfo").Text = "Needs administrator rights."; return; }
         bool on = FastDns.IsOn();
-        F<Button>("BtnFastDns").Content = on ? "Automatic DNS" : "Fast DNS";
-        Tb("FastDnsInfo").Text = on ? "on Cloudflare (1.1.1.1); switch back to automatic if a site stops responding."
-                                    : "switches your network adapters to Cloudflare (1.1.1.1): faster name resolution. Reversible.";
+        F<Button>("BtnFastDns").Content = on ? "Turn off" : "Turn on";
+        Tb("FastDnsInfo").Text = on ? "On Cloudflare (1.1.1.1). Turning it off brings your previous DNS back."
+                                    : "Cloudflare (1.1.1.1): sites and servers are found faster. Reversible.";
     }
     static bool HiberOn() {
         var v = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled");
         return v is int && (int)v != 0;
-    }
-    static bool HagsOn() {
-        return 2.Equals(Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode"));
-    }
-    void RefreshHags() {
-        bool on = HagsOn();
-        F<Button>("BtnHags").Content = on ? "Turn off" : "Turn on";
-        Tb("HagsInfo").Text = (Sys.IsAdmin ? "" : "Needs administrator rights (see Settings). ")
-            + "Lets the graphics card run its own scheduler; can shave a little latency on recent GPUs. "
-            + (on ? "On now" : "Off now") + " — takes effect after a restart.";
     }
     static bool ReservedOn() {
         string o = Sys.Run(Dism, "/Online /Get-ReservedStorageState");
@@ -671,19 +677,19 @@ public class MainUi {
         return m.Success ? m.Groups[1].Value == "1" : true;   // default: assumed enabled
     }
     void RefreshHiber() {
-        if (!Sys.IsAdmin) { Tb("HiberInfo").Text = "needs administrator rights (see Settings)"; return; }
+        if (!Sys.IsAdmin) { Tb("HiberInfo").Text = "Needs administrator rights."; return; }
         bool on = HiberOn();
         F<Button>("BtnHiber").Content = on ? "Turn off" : "Turn on";
-        Tb("HiberInfo").Text = on ? "hiberfil.sys takes several GB (≈ your RAM). Turn it off if you never use hibernation."
-                                  : "hibernation turned off; the space is reclaimed.";
+        Tb("HiberInfo").Text = on ? "Its file takes several GB. Turn it off if you never use hibernation."
+                                  : "Off: the space is reclaimed.";
     }
     async void RefreshReserved() {
-        if (!Sys.IsAdmin) { Tb("ReservedInfo").Text = "needs administrator rights (see Settings)"; return; }
-        Tb("ReservedInfo").Text = "reading the state…";
+        if (!Sys.IsAdmin) { Tb("ReservedInfo").Text = "Needs administrator rights."; return; }
+        Tb("ReservedInfo").Text = "Reading the state…";
         bool on = await Task.Run(() => ReservedOn());
         F<Button>("BtnReserved").Content = on ? "Turn off" : "Turn on";
-        Tb("ReservedInfo").Text = on ? "Windows reserves ≈ 7 GB for its updates. Turning it off frees the space (takes effect at the next Windows cleanup)."
-                                     : "reserved storage turned off.";
+        Tb("ReservedInfo").Text = on ? "Windows keeps about 7 GB for its updates. Turned off, the space comes back at the next Windows cleanup."
+                                     : "Off.";
     }
 
     // ---------- Temperatures ----------
@@ -693,14 +699,14 @@ public class MainUi {
         tempsBusy = true;
         var r = await Task.Run(() => Tuple.Create(Temps.Cpu(), Temps.Gpu()));
         tempsBusy = false;
-        SetTemp("CpuTemp", "CpuTempSub", r.Item1);
-        SetTemp("GpuTemp", "GpuTempSub", r.Item2);
+        SetTemp("CpuSub", r.Item1); SetTemp("GpuSub", r.Item2);
+        int load = Lhm.GpuLoad;
+        Tb("GpuValue").Text = load < 0 ? "–" : load + " %"; if (load >= 0) gpuSpark.Push(load);
     }
 
-    void SetTemp(string value, string sub, TempReading t) {
-        Tb(value).Text = t.Ok ? t.Celsius + " °C" : "–";
-        Tb(value).Foreground = !t.Ok ? Ash : t.Celsius >= 85 ? Hex("#E06C5A") : t.Celsius >= 70 ? Warn : Ok;
-        Tb(sub).Text = t.Ok ? (t.Celsius >= 85 ? "hot — check airflow" : t.Celsius >= 70 ? "warm, normal in game" : "good temperature") : t.Note;
+    void SetTemp(string sub, TempReading t) {
+        Tb(sub).Text = !t.Ok ? t.Note : t.Celsius + " °C" + (t.Celsius >= 85 ? ", too hot: check the airflow" : t.Celsius >= 75 ? ", warm" : "");
+        Tb(sub).Foreground = !t.Ok || t.Celsius < 75 ? Ash : t.Celsius >= 85 ? Bad : Warn;
     }
 
     // ---------- PC score ----------
@@ -709,13 +715,13 @@ public class MainUi {
         scoring = true;
         var pings = recentPings.ToList();
         string target = settings.PingTarget;
-        var parts = await Task.Run(() => Score.Run(pings, target));
+        bool on = settings.PcBoost;
+        var parts = await Task.Run(() => Score.Run(pings, target, on));
         scoring = false;
         int note = (int)Math.Round(parts.Average(p => p.Value));
         Tb("ScoreValue").Text = note.ToString();
-        Tb("ScoreTitle").Text = note >= 90 ? "Excellent shape" : note >= 75 ? "Good shape" : note >= 55 ? "Room to improve" : "Needs optimizing";
         var weak = parts.Where(p => p.Value < 100).OrderBy(p => p.Value).FirstOrDefault();
-        Tb("ScoreWeak").Text = weak == null ? "Everything is maxed out." : string.Format("The weakest point: {0}, {1} out of 100. To gain points, {2}.", weak.Name.ToLower(Sys.Fr), weak.Value, weak.Hint);
+        Tb("ScoreWeak").Text = weak == null ? "Everything is maxed out." : string.Format("Weakest point: {0}, at {1}. To gain points, {2}.", weak.Name.ToLower(Sys.Fr), weak.Value, weak.Hint);
         F<Radar>("ScoreRadar").Set(parts);
     }
 
@@ -724,14 +730,14 @@ public class MainUi {
     async void RefreshAdvisor() {
         if (advising) return;
         advising = true;
-        Tb("AdvisorHead").Text = "Analyzing your PC…";
+        Tb("AdvisorHead").Text = "Checking your PC…";
         F<StackPanel>("AdvisorList").Children.Clear();
         var pings = recentPings.ToList(); string target = settings.PingTarget;
-        bool boosting = pcBooster.Running, admin = Sys.IsAdmin;
+        bool boosting = settings.PcBoost, admin = Sys.IsAdmin;
         int ramPct; long rf, rt; Sys.Ram(out ramPct, out rf, out rt);
         var f = await Task.Run(() => {
             foreach (var t in cleanTargets.Where(t => t.Default && t.Usable)) t.Measure();
-            var parts = Score.Run(pings, target);
+            var parts = Score.Run(pings, target, boosting);
             int heavy = procs.Sample().Count(g => !g.Protected && (g.Memory > (1L << 30) || g.Cpu > 20));
             int startupOn = 0; try { startupOn = StartupApps.List().Count(i => i.Enabled); } catch { }
             var ct = Temps.Cpu(); var gt = Temps.Gpu();
@@ -749,14 +755,14 @@ public class MainUi {
         });
         advising = false;
         var recos = Advisor.Plan(f);
-        Tb("AdvisorHead").Text = Advisor.Headline(f.Note, recos);
+        Tb("AdvisorHead").Text = Advisor.Headline(recos);
         var list = F<StackPanel>("AdvisorList"); list.Children.Clear();
         foreach (var it in recos) {
             var reco = it;
             var head = new DockPanel { LastChildFill = true };
             if (reco.Button != null) {
                 bool nav = reco.Fix != null && reco.Fix.StartsWith("go:");
-                var btn = new Button { Content = reco.Button, Style = (Style)win.FindResource(nav ? "Small" : "Primary"),
+                var btn = new Button { Content = reco.Button, Style = (Style)win.FindResource("Small"),
                                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
                 DockPanel.SetDock(btn, Dock.Right); head.Children.Add(btn);
                 btn.Click += (s, e) => ApplyFix(reco.Fix, btn);
@@ -764,7 +770,7 @@ public class MainUi {
             head.Children.Add(new StackPanel { Children = {
                 new TextBlock { Text = reco.Title, FontWeight = FontWeights.SemiBold, FontSize = 15, TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = reco.Why, Style = (Style)win.FindResource("Note"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) } } });
-            list.Children.Add(new Border { Style = (Style)win.FindResource("Card"), Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(22, 18, 22, 18), Child = head });
+            list.Children.Add(new Border { BorderBrush = Rule, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 16, 0, 16), Child = head });
         }
     }
 
@@ -772,11 +778,11 @@ public class MainUi {
         if (fix == null) return;
         if (fix.StartsWith("go:")) { Go(fix.Substring(3)); return; }
         switch (fix) {
-            case "boost": StartPcBoost(); break;
+            case "boost": F<System.Windows.Controls.Primitives.ToggleButton>("PcToggle").IsChecked = true; break;
             case "privacy": {
                 int n = 0; foreach (var t in Privacy.All) if (!t.IsOn && (!t.Admin || Sys.IsAdmin) && t.Set(true)) n++;
                 if (n > 0) Log("  Privacy: " + n + " settings turned off", 1);
-                RefreshPrivacy(); break;
+                break;
             }
             case "ram": {
                 b.IsEnabled = false; int skip = game != null ? game.Id : -1;
@@ -805,7 +811,7 @@ public class MainUi {
         sampling = true;
         var all = await Task.Run(() => procs.Sample());
         sampling = false;
-        Tb("ProcSummary").Text = string.Format("{0} apps and processes running. The 30 taking the most memory:", all.Sum(g => g.Count));
+        Tb("ProcSummary").Text = string.Format("{0} processes running", all.Sum(g => g.Count));
 
         Func<Grid> row = () => {
             var g = new Grid();
@@ -856,19 +862,22 @@ public class MainUi {
     }
 
     // ---------- Windows: privacy, preinstalled apps ----------
-    void RefreshPrivacy() {
-        var list = F<StackPanel>("PrivacyList"); list.Children.Clear();
-        foreach (var it in Privacy.All) {
+    void RefreshWindows() { ShowTweaks("PerfList", Privacy.Performance); ShowTweaks("PrivacyList", Privacy.All); }
+
+    void ShowTweaks(string panel, List<PrivacyTweak> tweaks) {
+        var list = F<StackPanel>(panel); list.Children.Clear();
+        foreach (var it in tweaks) {
             var t = it; bool can = !t.Admin || Sys.IsAdmin;
             var cb = new CheckBox {
                 Style = (Style)win.FindResource("Toggle"), IsChecked = t.IsOn, IsEnabled = can, Margin = new Thickness(0, 0, 0, 16),
                 Content = new StackPanel { Children = { new TextBlock { Text = t.Name },
-                    new TextBlock { Text = can ? t.Note : t.Note + " Needs administrator rights (Settings).", Style = (Style)win.FindResource("Note") } } }
+                    new TextBlock { Text = can ? t.Note : t.Note + " Needs administrator rights.", Style = (Style)win.FindResource("Note") } } }
             };
             RoutedEventHandler h = (s, e) => {
                 bool on = cb.IsChecked == true;
                 if (!t.Set(on)) { cb.IsChecked = t.IsOn; return; }
-                Log("  Privacy: " + t.Name.ToLower(Sys.Fr) + (on ? "" : " (undone)"), on ? 1 : 0);
+                Log("  Windows: " + t.Name + (on ? "" : " (undone)"), on ? 1 : 0);
+                if (t.Note.Contains("fter a restart")) Status("Saved. Restart the PC to apply it.");
                 RefreshScore();
             };
             cb.Checked += h; cb.Unchecked += h;
@@ -880,7 +889,7 @@ public class MainUi {
         var list = F<StackPanel>("BloatList"); list.Children.Clear();
         Tb("BloatSummary").Text = "Looking for apps…";
         var items = await Task.Run(() => Bloatware.List());
-        Tb("BloatSummary").Text = items.Count == 0 ? "No unnecessary apps found: Windows is already clean." : items.Count + " unnecessary apps installed.";
+        Tb("BloatSummary").Text = items.Count == 0 ? "No unnecessary apps" : items.Count + (items.Count > 1 ? " unnecessary apps" : " unnecessary app");
         foreach (var it in items) {
             var b = it;
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
@@ -902,44 +911,44 @@ public class MainUi {
     // ---------- Boost of the whole PC ----------
     // The game boost is removed then reapplied on top: this way each restores exactly what it changed.
     void StartPcBoost() {
-        if (pcBooster.Running) return;
-        if (game != null) booster.Stop();
         Log(string.Format("[{0:HH:mm}] Boost of the whole PC", DateTime.Now), 1);
-        pcBoostStart = DateTime.Now;
-        pcBooster.Start(null, settings, Log);
-        if (game != null) booster.Start(game, settings, Log);
-        UpdateBoostLock(); SetStatus();
-        TrayTip("PC boosted", "Windows is tuned for performance. Turn off the switch to restore everything.");
+        pcBoostStart = DateTime.Now; SetBoostLock();
+        var g = game;
+        Boosts(() => { booster.Stop(); pcBooster.Stop(); pcBooster.Start(null, settings, UiLog); if (g != null) booster.Start(g, settings, UiLog); });
+        TrayTip("PC boosted", "Windows is tuned for performance. Open BrainUp to stop it and restore everything.");
     }
 
     void StopPcBoost() {
-        if (!pcBooster.Running) return;
-        if (game != null) booster.Stop();
-        pcBooster.Stop();
         if (pcBoostStart != default(DateTime))   // keep it in the History journal
             History.Add(new Session { Game = "Whole-PC boost", Start = pcBoostStart, Minutes = Math.Round((DateTime.Now - pcBoostStart).TotalMinutes, 1) });
-        Log(string.Format("[{0:HH:mm}] PC boost turned off: settings restored.", DateTime.Now), 0);
-        if (game != null) booster.Start(game, settings, Log);
-        UpdateBoostLock(); SetStatus();
+        pcBoostStart = default(DateTime);
+        var g = game;
+        Boosts(() => { booster.Stop(); pcBooster.Stop(); UiLog(string.Format("[{0:HH:mm}] PC boost turned off: settings restored.", DateTime.Now), 0); if (g != null) booster.Start(g, settings, UiLog); });
     }
+
+    // Boosts start and stop in the background, one after the other in the order asked: the window never freezes
+    // while Windows stops a service. The status is refreshed after each one.
+    Task boosts = Task.FromResult(0);
+    Task Boosts(Action a) {
+        return boosts = boosts.ContinueWith(_ => {
+            try { a(); } catch (Exception e) { UiLog("Error: " + e.Message, 2); }
+            win.Dispatcher.BeginInvoke(new Action(() => { if (!quitting) { if (game == null && !settings.PcBoost && !booster.Running && !pcBooster.Running) ClearBoostLock(); SetStatus(); } }));
+        }, TaskScheduler.Default);
+    }
+    void UiLog(string text, int level) { win.Dispatcher.BeginInvoke(new Action(() => Log(text, level))); }
 
     // A marker on disk while any boost is live, so a launch after a crash can offer to undo tweaks left on.
     static string BoostLockPath { get { return System.IO.Path.Combine(App.DataDir, "boost.active"); } }
-    void UpdateBoostLock() {
-        try {
-            if (pcBooster.Running || game != null) File.WriteAllText(BoostLockPath, "");
-            else if (File.Exists(BoostLockPath)) File.Delete(BoostLockPath);
-        } catch { }
-    }
+    static void SetBoostLock() { try { File.WriteAllText(BoostLockPath, ""); } catch { } }
+    static void ClearBoostLock() { try { File.Delete(BoostLockPath); } catch { } }
 
     // A setting changed while a boost is running: restart it so Stop reverts what was removed and
     // Start re-applies what's still on. Does nothing when nothing is boosting (the change takes effect next boost).
     void ReapplyBoost() {
-        if (!pcBooster.Running && game == null) return;
-        if (game != null) booster.Stop();
-        if (pcBooster.Running) { pcBooster.Stop(); pcBooster.Start(null, settings, Log); }
-        if (game != null) booster.Start(game, settings, Log);
         SetStatus();
+        if (!settings.PcBoost && game == null) return;
+        bool pc = settings.PcBoost; var g = game;
+        Boosts(() => { booster.Stop(); pcBooster.Stop(); if (pc) pcBooster.Start(null, settings, UiLog); if (g != null) booster.Start(g, settings, UiLog); });
     }
 
     // ---------- Windows startup ----------
@@ -947,8 +956,8 @@ public class MainUi {
         var list = F<StackPanel>("StartupList"); list.Children.Clear();
         Tb("StartupSummary").Text = "Reading startup apps…";
         var items = await Task.Run(() => StartupApps.List());
-        Action summary = () => Tb("StartupSummary").Text = items.Count == 0 ? "No apps launch with Windows."
-            : string.Format("{0} of {1} apps launch with Windows.", items.Count(i => i.Enabled), items.Count);
+        Action summary = () => Tb("StartupSummary").Text = items.Count == 0 ? "No apps launch with Windows"
+            : string.Format("{0} of {1} apps launch with Windows", items.Count(i => i.Enabled), items.Count);
         summary();
         foreach (var it in items) {
             var item = it;
@@ -1011,7 +1020,7 @@ public class MainUi {
             var st = r.Value;
             panel.Children.Add(new TextBlock {
                 Text = st.Has ? r.Key + ": " + st.Avg + " ms" + (st.Jitter > 0 ? "  (±" + st.Jitter + " ms)" : "") + (st.Loss > 0 ? "  " + st.Loss + "% loss" : "") : r.Key + ": no reply",
-                Margin = new Thickness(0, 0, 0, 6), Foreground = !st.Has ? Ash : st.Avg < 40 ? Ok : st.Avg < 90 ? Warn : Hex("#E06C5A")
+                Margin = new Thickness(0, 0, 0, 6), Foreground = !st.Has ? Ash : st.Avg < 40 ? Ok : st.Avg < 90 ? Warn : Bad
             });
         }
         btn.Content = "Test latency"; btn.IsEnabled = true; latencyBusy = false;
@@ -1069,33 +1078,79 @@ public class MainUi {
     }
 
     // ---------- Settings ----------
+    // The options: panel, setting, title, what it does, needs administrator rights.
+    static readonly object[][] Options = {
+        new object[] { "OptsPower", "Plan", "High performance power plan", "Windows stops saving energy at the expense of speed.", false },
+        new object[] { "OptsPower", "MaxPlan", "Ultimate Performance plan", "Uses Windows' hidden plan instead, created once if needed.", false },
+        new object[] { "OptsPower", "CpuMax", "Processor always at full speed", "It never slows down between two tasks. Warmer, and uses more power.", false },
+        new object[] { "OptsPower", "BoostMode", "Aggressive turbo", "The processor reaches its top frequencies sooner and favors speed over energy.", false },
+        new object[] { "OptsPower", "CoreParking", "All cores awake", "Windows puts cores to sleep and takes time to wake them.", false },
+        new object[] { "OptsPower", "PciePower", "Graphics card link and drives awake", "No power saving on PCI Express, and hard drives don't spin down.", false },
+        new object[] { "OptsPower", "UsbPower", "USB always awake", "Mouse and keyboard never power down between inputs.", false },
+        new object[] { "OptsPower", "Timer", "1 ms timer", "More precise timing. On Windows 11, also turn on 'Let the 1 ms timer reach your games' on the Windows page.", false },
+        new object[] { "OptsPower", "PowerThrottle", "No power throttling", "Windows stops slowing down apps it thinks are in the background.", true },
+        new object[] { "OptsPower", "Visuals", "No animations or transparency", "Whole-PC boost only. Windows open instantly.", false },
+        new object[] { "OptsGame", "Priority", "Game first", "Windows serves the game before anything else and never throttles it.", false },
+        new object[] { "OptsGame", "GameMode", "Windows Game Mode", "Turned on for the session if it was off.", false },
+        new object[] { "OptsGame", "GameDvr", "No background recording", "The Xbox Game Bar's non-stop recording quietly costs FPS.", false },
+        new object[] { "OptsGame", "GameProfile", "Windows 'game' profile", "Priority to the app in front, and no network limit during games.", true },
+        new object[] { "OptsGame", "KeepAwake", "Screen stays on", "A gamepad doesn't count as activity: the screen could turn off mid-game.", false },
+        new object[] { "OptsGame", "MouseAccel", "No mouse acceleration", "The crosshair moves the same distance whatever the speed of your hand.", false },
+        new object[] { "OptsGame", "StickyKeys", "No Sticky Keys popup", "Pressing Shift five times no longer pulls you out of the game.", false },
+        new object[] { "OptsGame", "WinKey", "Windows key blocked in game", "Works again as soon as you switch windows.", false },
+        new object[] { "OptsBack", "Background", "Slow down background apps", "The apps in the list below fall behind, including the ones opened mid-game. Discord isn't in it, for your voice chat.", false },
+        new object[] { "OptsBack", "Eco", "Put them in efficiency mode", "They also get less energy, memory and disk. Like Task Manager's efficiency mode.", false },
+        new object[] { "OptsBack", "CloseApps", "Close them when a game starts", "Asked to close normally, so they can offer to save. Launchers stay open, and nothing is reopened.", false },
+        new object[] { "OptsBack", "BgApps", "Stop Store apps in the background", "Weather, Mail, Xbox and the like.", false },
+        new object[] { "OptsBack", "Services", "Pause unneeded services", "Telemetry, compatibility scans, link tracking, Windows AI, offline maps, media sharing.", true },
+        new object[] { "OptsBack", "Updates", "Pause Windows Update", "And Windows' background downloads.", true },
+        new object[] { "OptsBack", "Indexing", "Pause indexing and SysMain", "They read the disk in the background and can make games stutter.", true },
+        new object[] { "OptsBack", "Ram", "Free memory when it runs low", "Below 20% free, and tells you which app is taking it.", false },
+        new object[] { "OptsBack", "Standby", "Clear standby memory", "At the start, then whenever less than 15% is free.", true },
+        new object[] { "OptsNet", "WifiPower", "Wi-Fi always awake", "The card no longer sleeps between packets: fewer ping spikes.", false },
+        new object[] { "OptsNet", "Nagle", "Send small packets right away", "Turns off Nagle's algorithm. The effect varies by game.", true },
+        new object[] { "OptsApp", "Notify", "Notifications", "A message near the clock when a boost starts.", false },
+    };
+
     void WireSettings() {
-        var map = new Dictionary<string, string> { { "AutoToggle", "Auto" }, { "OptPriority", "Priority" }, { "OptPlan", "Plan" },
-            { "OptCoreParking", "CoreParking" }, { "OptGameMode", "GameMode" }, { "OptUpdates", "Updates" }, { "OptIndexing", "Indexing" },
-            { "OptBackground", "Background" }, { "OptRam", "Ram" }, { "OptStandby", "Standby" }, { "OptMouseAccel", "MouseAccel" },
-            { "OptStickyKeys", "StickyKeys" }, { "OptWinKey", "WinKey" }, { "OptWifiPower", "WifiPower" }, { "OptVisuals", "Visuals" },
-            { "OptGameProfile", "GameProfile" }, { "OptNagle", "Nagle" }, { "OptNotify", "Notify" },
-            { "OptCpuMax", "CpuMax" }, { "OptTimer", "Timer" }, { "OptPowerThrottle", "PowerThrottle" }, { "OptGameDvr", "GameDvr" }, { "OptUsbPower", "UsbPower" },
-            { "OptMaxPlan", "MaxPlan" }, { "OptBgApps", "BgApps" }, { "OptBoostMode", "BoostMode" }, { "OptPciePower", "PciePower" },
-            { "OptServices", "Services" }, { "OptCloseApps", "CloseApps" } };
-        foreach (var kv in map) {
-            var cb = F<CheckBox>(kv.Key); var field = typeof(Settings).GetField(kv.Value); bool isAuto = kv.Value == "Auto";
+        var boxes = new Dictionary<string, CheckBox> { { "Auto", F<CheckBox>("AutoToggle") } };
+        foreach (var o in Options) {
+            bool can = !(bool)o[4] || Sys.IsAdmin;
+            var cb = new CheckBox { Style = (Style)win.FindResource("Toggle"), Margin = new Thickness(0, 0, 0, 16), IsEnabled = can,
+                Content = new StackPanel { Children = { new TextBlock { Text = (string)o[2] }, new TextBlock { Text = (string)o[3] + (can ? "" : " Needs administrator rights."), Style = (Style)win.FindResource("Note") } } } };
+            F<StackPanel>((string)o[0]).Children.Add(cb); boxes[(string)o[1]] = cb;
+        }
+        bool loading = false;   // a boost level is changing several options: apply them once, at the end
+        foreach (var kv in boxes) {
+            var cb = kv.Value; string name = kv.Key; var field = typeof(Settings).GetField(name);
             cb.IsChecked = (bool)field.GetValue(settings);
             RoutedEventHandler h = (s, e) => {
+                if (loading) return;
                 field.SetValue(settings, cb.IsChecked == true); settings.Save();
-                if (isAuto) { if (!settings.Auto && game != null) EndGame(); SetStatus(); }
-                else ReapplyBoost();   // apply or undo the change now if a boost is running
+                if (name == "Auto") { if (!settings.Auto && game != null) EndGame(); SetStatus(); }
+                else if (name != "Notify") ReapplyBoost();   // apply or undo the change now if a boost is running
             };
             cb.Checked += h; cb.Unchecked += h;
         }
+        for (int i = 0; i < 3; i++) {
+            int level = i;
+            F<RadioButton>("Level" + i).Checked += (s, e) => {
+                if (showingLevel) return;
+                Levels.Apply(settings, level); settings.Save();
+                loading = true; foreach (var kv in boxes) kv.Value.IsChecked = (bool)typeof(Settings).GetField(kv.Key).GetValue(settings); loading = false;
+                ReapplyBoost();
+            };
+        }
 
-        var pcT = F<CheckBox>("PcToggle");
+        var pcT = F<System.Windows.Controls.Primitives.ToggleButton>("PcToggle");
         pcT.IsChecked = settings.PcBoost;
         RoutedEventHandler ph = (s, e) => {
             settings.PcBoost = pcT.IsChecked == true; settings.Save();
+            SetStatus();
             if (settings.PcBoost) StartPcBoost(); else StopPcBoost();
         };
         pcT.Checked += ph; pcT.Unchecked += ph;
+        F<Button>("BrainButton").Click += (s, e) => pcT.IsChecked = pcT.IsChecked != true;
 
         var segs = new[] {
             Tuple.Create("PrioHigh", "GamePriority", (object)"High"), Tuple.Create("PrioAbove", "GamePriority", (object)"AboveNormal"),
@@ -1107,8 +1162,10 @@ public class MainUi {
             var rb = F<RadioButton>(sg.Item1); var field = typeof(Settings).GetField(sg.Item2); object val = sg.Item3;
             rb.IsChecked = field.GetValue(settings).Equals(val);
             string reapplyFor = sg.Item2;
-            rb.Checked += (s, e) => { field.SetValue(settings, val); settings.Save(); if (game == null) Tb("PingSub").Text = PingLabel(); if (reapplyFor == "GamePriority") ReapplyBoost(); };
+            rb.Checked += (s, e) => { field.SetValue(settings, val); settings.Save(); Tb("PingSub").Text = PingLabel(); if (reapplyFor == "GamePriority") ReapplyBoost(); };
         }
+
+        Tb("PingSub").Text = PingLabel();
 
         RefreshSlow();
         F<Button>("BtnAddSlow").Click += (s, e) => {
@@ -1149,8 +1206,8 @@ public class MainUi {
         };
 
         Tb("AdminInfo").Text = AdminTask.Error != null ? "BrainUp has administrator rights this time, but couldn't set itself up to always open this way: " + AdminTask.Error
-                             : Sys.IsAdmin ? "BrainUp has administrator rights: all options are active. From now on it opens this way every time, with no prompt."
-                                           : "Without administrator rights, BrainUp can't pause Windows Update and indexing, or clear standby memory. Everything else works normally. Restart it as administrator once: it then keeps a protected copy in Program Files and always opens as administrator.";
+                             : Sys.IsAdmin ? "Administrator rights: every option is active, and BrainUp opens this way every time."
+                                           : "Without administrator rights, some options are greyed out. Use 'Run as administrator' at the top once: BrainUp then keeps a protected copy in Program Files and always opens as administrator.";
         F<Button>("BtnAdmin").Visibility = Sys.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
         F<Button>("BtnAdmin").Click += (s, e) => {
             try {
@@ -1168,10 +1225,10 @@ public class MainUi {
 
     void DoReset() {
         if (game != null) EndGame();
-        if (pcBooster.Running) StopPcBoost();
-        Booster.ResetTweaks(Log);
-        Status("Everything put back to Windows defaults. Restart the PC to finish resetting GPU scheduling.");
-        RefreshHags(); RefreshScore(); SetStatus();
+        F<System.Windows.Controls.Primitives.ToggleButton>("PcToggle").IsChecked = false;
+        Boosts(() => Booster.ResetTweaks(UiLog));
+        Status("Everything is going back to Windows defaults. Restart the PC to finish resetting GPU scheduling.");
+        RefreshScore();
     }
 
     void RefreshSlow() {
@@ -1223,10 +1280,12 @@ public class MainUi {
         if (!trayHinted) { trayHinted = true; TrayTip("BrainUp is still running", "It stays near the clock to boost your games. Right-click its icon to quit."); }
     }
 
-    public void Quit() {
+    public async void Quit() {
+        if (quitting) return;
         quitting = true;
         if (game != null) EndGame();
-        booster.Stop(); pcBooster.Stop(); UpdateBoostLock();
+        await Boosts(() => { booster.Stop(); pcBooster.Stop(); });
+        ClearBoostLock();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         App.ReleaseInstance();   // a newer version that's waiting can start right away
         Application.Current.Shutdown();
@@ -1239,22 +1298,24 @@ public class MainUi {
         win.Show();
         RunAnalysis(false);
         await Task.Delay(16000);
-        foreach (string page in Pages) {
-            F<RadioButton>("Nav" + page).IsChecked = true;
-            await Task.Delay(page == "Windows" ? 7000 : 1500); Snap(page);
+        foreach (string page in new[] { "Home", "IA", "Proc", "Startup", "Bloat", "Clean", "Net", "Windows", "History", "Settings" }) {
+            Go(page);
+            await Task.Delay(page == "Bloat" || page == "IA" ? 7000 : 1800); Snap(page);
         }
-        for (int i = 1; i <= 3; i++) {   // the rest of the Settings page
-            F<ScrollViewer>("PageSettings").ScrollToVerticalOffset(900 * i);
-            await Task.Delay(500); Snap("Settings" + i);
-        }
-        F<RadioButton>("NavHome").IsChecked = true;
+        F<ScrollViewer>("PageSettings").ScrollToEnd(); await Task.Delay(500); Snap("Settings2");
+        F<ScrollViewer>("PageClean").ScrollToEnd();
+        Go("Home");
         Log("[21:04] Game detected: VALORANT-Win64-Shipping", 1);
         Log("  Game CPU priority: high", 1);
         Log("  Background apps slowed down: brave, Spotify", 1);
         Log("[21:31] Lag: spike at 186 ms (average 38 ms)", 2);
-        ShowStatus(true, "Boost on", "VALORANT", "Playing since 21:04. Everything is restored when you quit the game.",
-                   new[] { "Game at high priority", "High performance", "Game Mode", "Background apps held back" });
-        await Task.Delay(500); Snap("HomeGame");
+        booster.Active = new List<string> { "Game at high priority", "High performance", "Game Mode", "Background apps held back", "Screen stays on" };
+        SetStatus();
+        Tb("StatusTitle").Text = "Playing VALORANT"; Tb("StatusSub").Text = "Tuned since 21:04. Everything goes back the way it was when you quit the game.";
+        F<BrainView>("Brain").Charged = true;
+        await Task.Delay(4000); Snap("HomeGame");
+        win.Width = 980; win.Height = 640; await Task.Delay(800); Snap("HomeSmall");
+        F<ScrollViewer>("PageHome").ScrollToEnd(); await Task.Delay(400); Snap("HomeSmall2");
         Application.Current.Shutdown();
     }
 
@@ -1290,6 +1351,10 @@ static class SelfTest {
             ping.Refresh(); check(slowed && ProcWatch.SetSlow(g, false) == 1 && ping.PriorityClass == ProcessPriorityClass.Normal, "ProcWatch.SetSlow");
             ping.Kill();
         }
+        var ls = new Settings(); check(Levels.Of(ls) == 2, "Levels default");
+        for (int l = 0; l < 3; l++) { Levels.Apply(ls, l); check(Levels.Of(ls) == l, "Levels " + l); }
+        ls.Eco = false; check(Levels.Of(ls) == -1, "Levels custom");
+        check(DirectXTweak.Merge("AutoHDREnable=1;SwapEffectUpgradeEnable=1;", "SwapEffectUpgradeEnable", 0) == "AutoHDREnable=1;SwapEffectUpgradeEnable=0;" && DirectXTweak.Merge(null, "A", 1) == "A=1;", "DirectXTweak.Merge");
         check(!Net.ReadWifi("Aucune interface sans fil", out sig, out band, out ch), "ReadWifi no Wi-Fi");
         check(Net.Neighbours("    Canal : 6\r\n    Canal : 11\r\n    Canal : 6\r\n    Channel : 6\r\n", 6) == 2, "Neighbours");
         var p = PingStats.Of(new[] { 10, 20, -1, 30 });
@@ -1309,6 +1374,8 @@ static class SelfTest {
     // Actually runs the boost on this process, then checks everything is restored.
     // Actually runs the PC boost then a game boost (this process), and checks everything is restored.
     public static int Boost() {
+        // An app to hold back: ping.exe, started by this test.
+        var held = Process.Start(new ProcessStartInfo("ping.exe", "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
         Func<string> snap = () => {
             var m = new int[3]; Native.SystemParametersInfo(3, 0, m, 0);
             var st = new Native.ACCESSFLAGS { cbSize = 8 }; Native.SystemParametersInfo(0x3A, 8, ref st, 0);
@@ -1320,13 +1387,16 @@ static class SelfTest {
             const string mm = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
             object sr = Sys.RegValue(Registry.LocalMachine, mm, "SystemResponsiveness"), nt = Sys.RegValue(Registry.LocalMachine, mm, "NetworkThrottlingIndex"),
                    ps = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation");
-            int pmin, pminDc, usb, usbDc;
-            Booster.ReadPower("SUB_PROCESSOR", "PROCTHROTTLEMIN", out pmin, out pminDc);
-            Booster.ReadPower("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", out usb, out usbDc);
+            Func<string, string, string> pw = (sub, set) => { int ac, dc; return Native.ReadPower(Native.ActivePlan(), sub, set, out ac, out dc) ? ac + "/" + dc : "-"; };
+            const string cpu = "54533251-82be-4824-96c1-47b60b740d00";
+            string pmin = pw(cpu, "893dee8e-2bef-41e0-89c6-b55d0929964c") + " epp=" + pw(cpu, "36687f9e-e3a5-4dbf-b1dc-15eb381c6863") + " turbo=" + pw(cpu, "be337238-0d82-4146-a960-4f3749d470c7")
+                          + " diskidle=" + pw("0012ee47-9041-4b5d-9b77-535fba8b1442", "6738e2c4-e8a5-4a42-b16a-e040e769756e"),
+                   usb = pw("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226");
+            if (held != null) usb += " heldback=" + held.PriorityClass + "/" + Native.GetThrottling(held.Handle).State + "/" + Native.GetMemPriority(held.Handle) + "/" + Native.GetIoPriority(held.Handle);
             object dvr = Sys.RegValue(Registry.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled");
             object pt = Sys.RegValue(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff");
             return string.Format("plan={0} mouse={1} stickykeys={2} anim={3}/{4} transparency={5} cores(current)={6} cores(perf)={7} profile={8}/{9}/{10} cpumin={11} usb={12} gamedvr={13} throttle={14}",
-                Sys.ActivePlan(), string.Join(",", m), st.dwFlags, anim, ai.iMinAnimate, tr, cores("SCHEME_CURRENT"), cores("SCHEME_MIN"),
+                Native.ActivePlan(), string.Join(",", m), st.dwFlags, anim, ai.iMinAnimate, tr, cores("SCHEME_CURRENT"), cores("SCHEME_MIN"),
                 sr == null ? "-" : sr.ToString(), nt == null ? "-" : nt.ToString(), ps == null ? "-" : ps.ToString(),
                 pmin, usb, dvr == null ? "-" : dvr.ToString(), pt == null ? "-" : pt.ToString());
         };
@@ -1341,17 +1411,22 @@ static class SelfTest {
         }
         string before = snap();
         Console.WriteLine("before  : " + before);
-        var s = new Settings { MouseAccel = true, WinKey = false };
+        var s = new Settings { MouseAccel = true, WinKey = false, SlowApps = new List<string> { "PING" } };
         var pc = new Booster(); var game = new Booster();
+        var clock = Stopwatch.StartNew();
         pc.Start(null, s, (t, l) => Console.WriteLine("[PC]  " + t));
         using (var me = Process.GetCurrentProcess()) game.Start(me, s, (t, l) => Console.WriteLine("[game] " + t));
         Console.WriteLine("during  : " + snap());
-        game.Stop(); pc.Stop();
+        held.Refresh(); bool eco = held.PriorityClass == ProcessPriorityClass.BelowNormal && Native.GetThrottling(held.Handle).State == 1 && Native.GetMemPriority(held.Handle) == 2 && Native.GetIoPriority(held.Handle) == 1;
+        Console.WriteLine("Background app held back: " + (eco ? "yes" : "NO!"));
+        game.Stop(); pc.Stop(); held.Refresh();
+        Console.WriteLine("start to stop: " + clock.ElapsedMilliseconds + " ms");
         string after = snap();
         Console.WriteLine("after   : " + after);
         Console.WriteLine(after == before ? "Everything restored." : "DIFFERENCE after the boost!");
         if (force) { Native.SystemParametersInfo(4, 0, mouse0, 0); Native.SystemParametersInfo(0x3B, 8, ref sticky0, 0); }
-        return after == before ? 0 : 1;
+        held.Kill();
+        return after == before && eco ? 0 : 1;
     }
 
     // Checks the AI Assistant: shows the diagnosis and recommendations, then actually runs
@@ -1361,7 +1436,7 @@ static class SelfTest {
         var settings = Settings.Load();
         var targets = Cleaner.All();
         foreach (var t in targets.Where(x => x.Default && x.Usable)) t.Measure();
-        var parts = Score.Run(new List<int>(), settings.PingTarget);
+        var parts = Score.Run(new List<int>(), settings.PingTarget, settings.PcBoost);
         var sample = new ProcWatch().Sample();
         int startupOn = 0; try { startupOn = StartupApps.List().Count(i => i.Enabled); } catch { }
         int ramPct; long rf, rt; Sys.Ram(out ramPct, out rf, out rt);
@@ -1378,7 +1453,7 @@ static class SelfTest {
             CpuTemp = cpu.Ok ? cpu.Celsius : 0, GpuTemp = gpu.Ok ? gpu.Celsius : 0,
         };
         var recos = Advisor.Plan(f);
-        Console.WriteLine(Advisor.Headline(f.Note, recos));
+        Console.WriteLine(Advisor.Headline(recos));
         foreach (var r in recos)
             Console.WriteLine(string.Format("  [{0,2}] {1}{2}", r.Priority, r.Title, r.Button != null ? "  -> " + r.Button : "  (advice)"));
         Console.WriteLine();
